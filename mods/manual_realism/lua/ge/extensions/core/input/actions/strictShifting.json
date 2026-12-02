@@ -1,0 +1,5 @@
+{
+"strictShifting_cyclePreset"  :{"cat":"vehicle", "order":95.1, "ctx":"vlua", "onDown":"if strictShifting then strictShifting.cyclePreset() end", "title":"Strict shifting: cycle strictness (off / realistic / brutal)", "desc":"Switches the strict manual-shifting mod between off (vanilla), realistic and brutal. The choice is saved for every car."},
+"strictShifting_toggleGrades" :{"cat":"vehicle", "order":95.2, "ctx":"vlua", "onDown":"if strictShifting then strictShifting.toggleGrades() end", "title":"Strict shifting: toggle shift grade messages", "desc":"Shows or hides the per-shift grade line and the grind/crunch hints. Damage messages and the CSV log stay on."},
+"strictShifting_summary"      :{"cat":"vehicle", "order":95.3, "ctx":"vlua", "onDown":"if strictShifting then strictShifting.summary() end", "title":"Strict shifting: show session summary", "desc":"Shows this session's shift count, average grade and mistakes. The summary also appears on every vehicle reset."}
+}

@@ -1,0 +1,200 @@
+{
+  "bindings": [
+    {
+      "action": "steering",
+      "angle": 1080,
+      "control": "xaxis",
+      "ffb": {
+        "deviceLightingMode": "default",
+        "enableBrakeForceFeedback": true,
+        "enableThrottleForceFeedback": true,
+        "forceCoef": 280,
+        "frequency": 0,
+        "gforceCoef": 0,
+        "isVibrationEnabled": false,
+        "lowspeedCoef": true,
+        "responseCorrected": false,
+        "responseCurve": [
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "smoothing": 100,
+        "softlockForce": 0.5,
+        "updateType": 0
+      },
+      "filterType": 2,
+      "isForceEnabled": true
+    },
+    {
+      "control": "button0",
+      "action": "accept"
+    },
+    {
+      "control": "button0",
+      "action": "menu_item_select"
+    },
+    {
+      "control": "button0",
+      "action": "bigMapControllerSelect"
+    },
+    {
+      "control": "button0",
+      "action": "horn"
+    },
+    {
+      "control": "button1",
+      "action": "decline"
+    },
+    {
+      "control": "button1",
+      "action": "menu_item_back"
+    },
+    {
+      "control": "button1",
+      "action": "look_back"
+    },
+    {
+      "control": "button2",
+      "action": "highbeam"
+    },
+    {
+      "control": "button3",
+      "action": "recover_vehicle"
+    },
+    {
+      "control": "button4",
+      "action": "toggle_headlights"
+    },
+    {
+      "control": "upov",
+      "action": "toggle_headlights"
+    },
+    {
+      "control": "button5",
+      "action": "toggle_right_signal"
+    },
+    {
+      "control": "rpov",
+      "action": "toggle_right_signal"
+    },
+    {
+      "control": "button6",
+      "action": "toggle_hazard_signal"
+    },
+    {
+      "control": "dpov",
+      "action": "toggle_hazard_signal"
+    },
+    {
+      "control": "button7",
+      "action": "toggle_left_signal"
+    },
+    {
+      "control": "lpov",
+      "action": "toggle_left_signal"
+    },
+    {
+      "control": "button20",
+      "action": "toggle_minimap"
+    },
+    {
+      "control": "button21",
+      "action": "switch_camera_next"
+    },
+    {
+      "control": "button24",
+      "action": "toggleRadialMenuMulti"
+    },
+    {
+      "control": "button32",
+      "action": "parkingbrake"
+    },
+    {
+      "control": "button33",
+      "action": "toggleBigMap"
+    },
+    {
+      "control": "button34",
+      "action": "reset_physics"
+    },
+    {
+      "control": "button35",
+      "action": "activateStarterMotor"
+    },
+    {
+      "control": "button37",
+      "action": "toggleMenues"
+    },
+    {
+      "control": "button19",
+      "action": "toggleESCMode"
+    }
+  ],
+  "devicetype": "wheel",
+  "guid": "{0004346E-0000-0000-0000-504944564944}",
+  "name": "Gudsen MOZA R5 Base",
+  "notes": "MOZA R5 base + ES rim: button layout (MOZA button numbers - 1), 1080 deg 1:1 steering, tuned FFB.",
+  "vendorName": "Moza",
+  "version": 1,
+  "vidpid": "0004346E",
+  "removed": [
+    {
+      "control": "button0",
+      "action": "toggleMenues"
+    },
+    {
+      "control": "button1",
+      "action": "center_camera"
+    },
+    {
+      "control": "button18",
+      "action": "decline"
+    },
+    {
+      "control": "button18",
+      "action": "menu_item_back"
+    },
+    {
+      "control": "button18",
+      "action": "pause"
+    },
+    {
+      "control": "button19",
+      "action": "accept"
+    },
+    {
+      "control": "button19",
+      "action": "bigMapControllerSelect"
+    },
+    {
+      "control": "button19",
+      "action": "highbeam"
+    },
+    {
+      "control": "button19",
+      "action": "menu_item_select"
+    },
+    {
+      "control": "button20",
+      "action": "switch_camera_next"
+    },
+    {
+      "control": "button31",
+      "action": "recover_vehicle"
+    },
+    {
+      "control": "button31",
+      "action": "toggle_slow_motion"
+    },
+    {
+      "control": "button33",
+      "action": "look_back"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "Configuration": "RealCar: 2023+ Civic Type R 6MT (FL5)",
+  "Description": "Stand-in for the 2023+ Honda Civic Type R (FL5): OEM ratios 3.625/2.115/1.529/1.125/0.911/0.734, R 3.757, 3.842 final drive, 2.1 turns lock-to-lock (756 deg). Engine, chassis and tires are the vanilla Vivace S 310 (its 7,000 rpm limit already matches the FL5 redline).",
+  "Config Type": "Custom",
+  "Drivetrain": "FWD",
+  "Transmission": "Manual",
+  "Propulsion": "ICE",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "Turbo",
+  "vehicleSelectorSubCluster": "vehiclesData.vivace.vehicleSelectorSubCluster",
+  "vehicleSelectorSubGroup": "vehiclesData.vivace.vehicleSelectorSubCluster",
+  "defaultPaintName1": "Orange Sanguine",
+  "Population": 0
+}

@@ -1,0 +1,14 @@
+{
+  "Configuration": "RealCar: 2013-18 Focus ST 6MT (Mk3)",
+  "Description": "Stand-in for the 2013-2018 Ford Focus ST (Mk3). The real box has two final drives (4.063 for 1st-4th, 2.955 for 5th/6th/R); here everything runs on 4.063 and 5th, 6th and reverse are rescaled by 2.955/4.063 so every overall ratio matches: 3.231/1.952/1.321/1.029/0.821/0.686, R 3.346. ~1.8 turns lock-to-lock (648 deg). Engine, chassis and tires are the vanilla Vivace S 270.",
+  "Config Type": "Custom",
+  "Drivetrain": "FWD",
+  "Transmission": "Manual",
+  "Propulsion": "ICE",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "Turbo",
+  "vehicleSelectorSubCluster": "vehiclesData.vivace.vehicleSelectorSubCluster",
+  "vehicleSelectorSubGroup": "vehiclesData.vivace.vehicleSelectorSubCluster",
+  "defaultPaintName1": "Jaune Imperial",
+  "Population": 0
+}

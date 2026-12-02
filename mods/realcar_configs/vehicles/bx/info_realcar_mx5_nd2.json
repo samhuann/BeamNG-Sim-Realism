@@ -1,0 +1,14 @@
+{
+  "Configuration": "RealCar: 2019+ MX-5 6MT (ND2)",
+  "Description": "Stand-in for the 2019+ Mazda MX-5 Miata (ND2, 2.0): OEM ratios 5.087/2.991/2.035/1.594/1.286/1.000, R 4.696, 2.866 final drive, 2.7 turns lock-to-lock (972 deg). Engine, chassis and tires are the vanilla 200BX Type-LS (7,000 rpm vs the ND2's 7,500).",
+  "Config Type": "Custom",
+  "Body Style": "Liftback",
+  "Drivetrain": "RWD",
+  "Transmission": "Manual",
+  "Propulsion": "ICE",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "NA",
+  "vehicleSelectorSubGroup": "vehiclesData.bx.200bx_base_A.vehicleSelectorSubGroup",
+  "defaultPaintName1": "Bermuda Blue",
+  "Population": 0
+}

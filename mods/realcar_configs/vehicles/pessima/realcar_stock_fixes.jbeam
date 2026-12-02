@@ -1,0 +1,16 @@
+{
+// Copy of vanilla "pessima_finaldrive_F_427"; changed: information.name, gearRatio = 2.95, an HF-style final for the High Efficiency 5-speed (its default 4.27 makes it shorter than the standard box).
+"realcar_pessima_finaldrive_F_295": {
+    "information":{
+        "authors":"BeamNG (base part), realcar_configs",
+        "name":"2.95:1 Front Final Drive (real ratios)",
+        "value":150,
+    },
+
+    "slotType" : "pessima_finaldrive_F",
+
+    "torsionReactorF" : {
+        "gearRatio":2.95,
+    },
+},
+}

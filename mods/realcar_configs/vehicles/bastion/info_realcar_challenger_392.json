@@ -1,0 +1,12 @@
+{
+  "Configuration": "RealCar: 2015-23 Challenger SRT 392 6MT",
+  "Description": "Stand-in for the 2015-2023 Dodge Challenger SRT 392 with the Tremec TR-6060 6-speed. The vanilla Bastion 6-speed already has the exact TR-6060 ratios (2.97/2.10/1.46/1.00/0.74/0.50, R 2.90); this config only swaps the factory 3.07 final drive for the real manual car's 3.90. Everything else is the vanilla Bastion GT (488 PS vs the 392's 485 hp).",
+  "Config Type": "Custom",
+  "Drivetrain": "RWD",
+  "Transmission": "Manual",
+  "Propulsion": "ICE",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "NA",
+  "defaultPaintName1": "aqua_steel",
+  "Population": 0
+}

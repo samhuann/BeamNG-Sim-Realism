@@ -1,0 +1,12 @@
+{
+  "Configuration": "RealCar: 2000-04 Boxster S 6MT (986)",
+  "Description": "Stand-in for the 2000-2004 Porsche Boxster S (986, G86/20 6-speed): ratios 3.818/2.20/1.516/1.216/1.024/0.841, 3.444 final drive, ~2.98 turns lock-to-lock (1073 deg, 996 rack data). Reverse ratio was not found, so the vanilla SBR reverse is kept. Note the SBR is rear-engined, the 986 is mid-engined. Engine, chassis and tires are the vanilla SBR4 base RWD.",
+  "Config Type": "Custom",
+  "Drivetrain": "RWD",
+  "Transmission": "Manual",
+  "Propulsion": "ICE",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "NA",
+  "defaultPaintName1": "Cyan Steel",
+  "Population": 0
+}

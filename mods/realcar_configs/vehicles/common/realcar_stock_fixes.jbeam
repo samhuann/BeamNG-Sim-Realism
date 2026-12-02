@@ -1,0 +1,73 @@
+{
+// Copy of vanilla "etk_transmission_6M_sport"; changed: information.name, gearRatios 1st 4.41 -> 4.110 (BMW F30 335i; every other gear was already exact).
+"realcar_etk_transmission_6M_sport": {
+    "information":{
+        "authors":"BeamNG (base part), realcar_configs",
+        "name":"Sport 6-Speed Manual Transmission (real ratios)",
+        "value":1200,
+    },
+    "slotType": "etk_transmission",
+    "slots": [
+        ["type", "default", "description"],
+        ["etk_flywheel","etk_flywheel_sport","Flywheel", {"coreSlot":true}],
+        ["etk_transfer_case","etk_transfer_case_RWD", "Transfer Case"],
+    ],
+    "powertrain": [
+        ["type", "name", "inputName", "inputIndex"],
+        ["frictionClutch", "clutch", "mainEngine", 1],
+        ["manualGearbox", "gearbox", "clutch", 1],
+    ],
+    "gearbox": {
+        "uiName":"Gearbox",
+        "gearRatios":[-3.727, 0, 4.11, 2.315, 1.542, 1.179, 1, 0.846],
+        "friction": 1.13
+        "dynamicFriction": 0.00115,
+        "torqueLossCoef": 0.0152,
+        "gearboxNode:":["tra1"],
+
+        "gearWhineCoefsInput":  [0.60, 0.00, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15],
+        "gearWhineCoefsOutput": [0.00, 0.00, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30],
+        "gearWhineInputEvent": "event:>Vehicle>Transmission>helical_01>twine_in_tuned",
+        "gearWhineOutputEvent": "event:>Vehicle>Transmission>helical_01>twine_out_tuned",
+
+        "visualPositionRelativeParent":[0,0.4,0]
+    },
+    "vehicleController": {
+        "transmissionShiftDelay":0.15,
+        "shiftDownRPMOffsetCoef":1.2,
+        //"aggressionSmoothingDown":0.05,
+        "calculateOptimalLoadShiftPoints": true,
+        "aggressionHoldOffThrottleDelay":3,
+        "lowShiftDownRPM":[0,0,0,1400,1500,1500,1400,1300],
+        "lowShiftUpRPM":[0,0,3000,2600,2500,2400,2300],
+    },
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["etk_transmission", ["etk_engine","etk_transmission"],[]{"pos":{"x":0,"y":0,"z":0}}],
+    ],
+    "nodes": [
+         ["id", "posX", "posY", "posZ"],
+         //--6 Speed Manual--
+         {"selfCollision":false},
+         {"collision":true},
+         {"nodeMaterial":"|NM_METAL"},
+         {"frictionCoef":0.5},
+         {"group":"etk_transmission"},
+         {"nodeWeight":33},
+         ["tra1", 0.0, -0.36, 0.375],
+         {"group":""},
+    ],
+    "beams": [
+          ["id1:", "id2:"],
+          //--TRANSMISSION CONE--
+          {"beamType":"|NORMAL", "beamLongBound":1.0, "beamShortBound":1.0},
+          {"beamSpring":15001000,"beamDamp":500},
+          {"beamDeform":250000,"beamStrength":"FLT_MAX"},
+          ["tra1","e1r"],
+          ["tra1","e1l"],
+          ["tra1","e3r"],
+          ["tra1","e3l"],
+          {"beamPrecompression":1, "beamType":"|NORMAL", "beamLongBound":1.0, "beamShortBound":1.0},
+    ],
+},
+}

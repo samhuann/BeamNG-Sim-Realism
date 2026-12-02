@@ -1,0 +1,198 @@
+{
+// Copy of vanilla "covet_transmission_5M_sport"; changed: information.name, gearRatios (6th gear added).
+"realcar_fiestast_transmission_6M": {
+    "information":{
+        "authors":"BeamNG (base part), realcar_configs",
+        "name":"RealCar 6-Speed Manual (Fiesta ST Mk7 ratios)",
+        "value":1150,
+    },
+
+    "slotType" : "covet_transmission",
+    "slots2": [
+        ["name",                 "allowTypes",             "denyTypes", "default",                "description"],
+        ["covet_flywheel",       ["covet_flywheel"],       [],          "covet_flywheel",         "Flywheel",           {"coreSlot":true}],
+        ["covet_transfercase",   ["covet_transfercase"],   [],          "covet_transfercase_FWD", "Front Transfercase", {"coreSlot":true}],
+        ["covet_differential_F", ["covet_differential_F"], [],          "covet_differential_F",   "Front Differential"],
+    ],
+    "powertrain": [
+        ["type", "name", "inputName", "inputIndex"],
+        ["frictionClutch", "clutch", "mainEngine", 1],
+        ["manualGearbox", "gearbox", "clutch", 1],
+    ],
+    "gearbox": {
+        "uiName":"Gearbox",
+        "gearRatios":[-3.818, 0, 3.727, 2.098, 1.357, 1.03, 0.821, 0.69],
+        "friction": 0.61,
+        "dynamicFriction": 0.00062,
+        "torqueLossCoef": 0.0155,
+        "gearboxNode:":["tra1"],
+
+        "gearWhineCoefsInput":  [0.60, 0.00, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15],
+        "gearWhineCoefsOutput": [0.00, 0.00, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30],
+        "gearWhineInputEvent": "event:>Vehicle>Transmission>helical_01>twine_in_tuned",
+        "gearWhineOutputEvent": "event:>Vehicle>Transmission>helical_01>twine_out_tuned",
+
+        "forwardInputPitchCoef":1.05
+        "forwardOutputPitchCoef":1.05
+        //"reverseInputPitchCoef":0.7
+        //"reverseOutputPitchCoef":0.7
+
+        //"gearWhineInputPitchCoefSmoothing":50
+        //"gearWhineOutputPitchCoefSmoothing":50
+        //"gearWhineInputVolumeCoefSmoothing":10
+        //"gearWhineOutputVolumeCoefSmoothing":10
+
+        //"gearWhineFixedCoefOutput": 0.7
+        //"gearWhineFixedCoefInput": 0.4
+    },
+    "vehicleController": {
+        "calculateOptimalLoadShiftPoints": true,
+        //"shiftDownRPMOffsetCoef":1.25,
+        //"aggressionSmoothingDown":0.05
+        "lowShiftDownRPM":[0,0,0,1600,2000,1800,1800],
+        "lowShiftUpRPM":[0,0,3400,3200,3000,3000],
+        "wheelSlipUpThreshold":12000,
+    },
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["covet_transmission_fwd", ["covet_engine","covet_transmission"]],
+    ],
+    "nodes": [
+        ["id",   "posX", "posY", "posZ"],
+        //--5 Speed Manual--
+        {"selfCollision":false},
+        {"collision":true},
+        {"nodeMaterial":"|NM_METAL"},
+        {"frictionCoef":0.5},
+        {"group":"covet_transmission"},
+        {"nodeWeight":6.5},
+        ["tra1",-0.37,  -1.43,   0.39],
+        {"group":"covet_differential"},
+        ["tra2",-0.0025,-1.2777, 0.27917, {"group":"covet_halfshaft_L"}],
+        ["tra3",-0.25,  -1.2777, 0.27917, {"group":"covet_halfshaft_R"}],
+        {"group":""},
+        //transmission mount node
+        ["em1r",-0.38,  -1.4,    0.45,    {"nodeWeight":3}],
+    ],
+    "beams": [
+          ["id1:", "id2:"],
+          //--TRANSMISSION CONE--
+          {"beamType":"|NORMAL", "beamLongBound":1.0, "beamShortBound":1.0},
+          {"beamSpring":8001000,"beamDamp":250},
+          {"beamDeform":250000,"beamStrength":"FLT_MAX"},
+          ["tra1", "e1r"],
+          ["tra1", "e3r"],
+          ["tra1", "e1l"],
+          ["tra1", "e3l"],
+          ["tra1", "tra2"],
+          ["tra1", "tra3"],
+          ["tra2", "tra3"],
+          ["tra2", "e2l"],
+          ["tra3", "e2l"],
+          ["tra2", "e1l"],
+          ["tra3", "e1l"],
+          ["tra2", "e3l"],
+          ["tra3", "e3l"],
+          ["tra2", "e4l"],
+          ["tra3", "e4l"],
+
+          //transmission mount node
+          {"beamSpring":4400000,"beamDamp":150},
+          {"beamDeform":90000,"beamStrength":"FLT_MAX"},
+          ["em1r", "e3l"],
+          ["em1r", "e3r"],
+          ["em1r", "e4l"],
+          ["em1r", "e4r"],
+          ["em1r", "e1r"],
+          ["em1r", "e1l"],
+          ["em1r", "e2l"],
+          ["em1r", "e2r"],
+          ["em1r", "tra1"],
+          {"beamPrecompression":1, "beamType":"|NORMAL", "beamLongBound":1.0, "beamShortBound":1.0},
+    ],
+},
+// Copy of vanilla "covet_steering_sport"; changed: information.name, steeringWheelLock on both steering hydros (factor unchanged).
+"realcar_fiestast_steering": {
+    "information":{
+        "authors":"BeamNG (base part), realcar_configs",
+        "name":"RealCar Steering (2.32 turns lock-to-lock, 835.2 deg)",
+        "value":230,
+    },
+    "slotType" : "covet_steering",
+    "slots2": [
+        ["name",                 "allowTypes",             "denyTypes", "default", "description"],
+        ["covet_power_steering", ["covet_power_steering"], [],          "",        "Power Steering"],
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["covet_steeringrack", ["covet_subframe_F"], [], {"scale":{"x":0.9,"y":1,"z":1}}],
+        ["covet_tierod", ["covet_tierod_F","covet_steeringbox_F","covet_hub_FR","covet_hub_FL"]],
+    ],
+    "rails": {
+        "steeringrack":{"links:":["fh8r", "fh8l"], "broken:":[], "looped":false, "capped":true},
+    },
+    "slidenodes": [
+        ["id:", "railName", "attached", "fixToRail", "tolerance", "spring", "strength", "capStrength"],
+        ["fx5r", "steeringrack", true, true, 0.0, 12001000, "FLT_MAX", "FLT_MAX"],
+        ["fx5l", "steeringrack", true, true, 0.0, 12001000, "FLT_MAX", "FLT_MAX"],
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$toe_FR", "range", "", "Wheel Alignment", 1.000, 0.98, 1.02, "Toe Adjust", "Adjusts the wheel toe-in angle", {"subCategory":"Front"}],
+        ["$steer_center_F", "range", "", "Wheel Alignment", 0, -0.002, 0.002, "Toe Left/Right Trim", "Fine tunes the centerpoint of the steering", {"subCategory":"Front"}]
+    ],
+    "nodes": [
+        ["id",   "posX", "posY", "posZ"],
+        //--steering rod--
+        {"selfCollision":false},
+        {"collision":true},
+        {"nodeMaterial":"|NM_METAL"},
+        {"frictionCoef":0.5},
+        {"group":"covet_tierod_F"},
+        {"nodeWeight":3.5},
+        ["fh8r",-0.3879,-1.0934, 0.2909],
+        ["fh8l", 0.3879,-1.0934, 0.2909],
+        {"group":""},
+    ],
+    "beams": [
+          ["id1:", "id2:"],
+          {"beamPrecompression":1.0, "beamType":"|NORMAL", "beamLongBound":1, "beamShortBound":1},
+          {"beamSpring":8001000,"beamDamp":100,"beamDeform":81000,"beamStrength":174000},
+          ["fh8r", "fh8l", {"vkTag":"steer_rack_F"}],
+          //toe (below 1 = toe out, above 1 = toe in)
+          {"beamSpring":12001000,"beamDamp":100},
+          {"beamDeform":71000,"beamStrength":154000},
+          ["fh3r", "fh8r", {"vkTag":"steer_link_FR", "beamPrecompression":"$=$toe_FR-$steer_center_F","beamPrecompressionTime":0.5}],
+          ["fh3l", "fh8l", {"vkTag":"steer_link_FL", "beamPrecompression":"$=$toe_FR+$steer_center_F","beamPrecompressionTime":0.5}],
+          //steering damper
+          {"beamPrecompression":1.0, "beamType":"|BOUNDED", "beamLongBound":1.0, "beamShortBound":1.0},
+          {"beamLimitSpring":0,"beamLimitDamp":0},
+          {"beamSpring":0},
+          {"beamDamp":70},
+          ["fh3r", "fx6r", {"beamDampVelocitySplit":0.1,"beamDampFast":750,"dampCutoffHz":750}],
+          ["fh3l", "fx6l", {"beamDampVelocitySplit":0.1,"beamDampFast":750,"dampCutoffHz":750}],
+          ["fh8r", "fx2r", {"beamDampVelocitySplit":0.1,"beamDampFast":750,"dampCutoffHz":750}],
+          ["fh8l", "fx2l", {"beamDampVelocitySplit":0.1,"beamDampFast":750,"dampCutoffHz":750}],
+          {"beamPrecompression":1.0, "beamType":"|NORMAL", "beamLongBound":1, "beamShortBound":1},
+    ],
+    "triangles": [
+          ["id1:", "id2:", "id3:"],
+          {"triangleType":"NONCOLLIDABLE"},
+          {"dragCoef":0},
+          ["fx2r", "fh8r", "fx2l"],
+          ["fx2r", "fh8l", "fx2l"],
+          {"triangleType":"NORMALTYPE"},
+    ],
+    "hydros": [
+        ["id1:","id2:"],
+        {"beamPrecompression":1.0, "beamType":"|NORMAL", "beamLongBound":1, "beamShortBound":1},
+        {"beamSpring":7001000,"beamDamp":40,"beamDeform":"FLT_MAX","beamStrength":124000},
+        ["fh8r","fx5l", {"factor":-0.098,"steeringWheelLock":417.6,"inRate":1.25,"outRate":1.25}],
+        ["fh8l","fx5r", {"factor":0.098,"steeringWheelLock":417.6,"inRate":1.25,"outRate":1.25}],
+        {"beamPrecompression":1.0, "beamType":"|NORMAL", "beamLongBound":1, "beamShortBound":1},
+    ],
+    "input": {
+        "FFBcoef":"$=$ffbstrength*9",
+    },
+},
+}

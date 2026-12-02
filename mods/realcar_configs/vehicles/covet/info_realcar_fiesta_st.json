@@ -1,0 +1,13 @@
+{
+  "Configuration": "RealCar: 2014-19 Fiesta ST 6MT (Mk7)",
+  "Description": "Stand-in for the 2014-2019 Ford Fiesta ST (Mk7, B6 6-speed): OEM ratios 3.727/2.098/1.357/1.030/0.821/0.690, R 3.818, 3.82 final drive, 2.32 turns lock-to-lock (835 deg). The vanilla Covet only has a 5-speed street box, so this part adds a 6th gear. Engine, chassis and tires are the vanilla Covet 1.5 GTz Turbo.",
+  "Config Type": "Custom",
+  "Drivetrain": "FWD",
+  "Transmission": "Manual",
+  "Propulsion": "ICE",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "Turbo",
+  "vehicleSelectorSubGroup": "vehiclesData.covet.13s_M.vehicleSelectorSubGroup",
+  "defaultPaintName1": "Royal Green",
+  "Population": 0
+}

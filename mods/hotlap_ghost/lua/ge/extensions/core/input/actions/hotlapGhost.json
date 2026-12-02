@@ -1,0 +1,11 @@
+{
+// Hotlap Ghost bindable actions (Options > Controls, search "Hotlap Ghost"). Same format as the game's own
+// lua/ge/extensions/core/input/actions/replay.json; files in this folder are picked up by core/input/actions.lua:52-55.
+"hotlapGhost_setStartFinish" :{"cat":"gameplay", "order": 200, "ctx": "tlua", "onDown": "extensions.hotlapGhost_main.ui('setSF')", "title": "Hotlap Ghost: Set start/finish here", "desc": "Places the start/finish line across your car's heading at its current position." },
+"hotlapGhost_addSector"      :{"cat":"gameplay", "order": 201, "ctx": "tlua", "onDown": "extensions.hotlapGhost_main.ui('addSector')", "title": "Hotlap Ghost: Add sector gate here", "desc": "Adds the next sector gate at your car's position (sectors must be driven in order)." },
+"hotlapGhost_clearGates"     :{"cat":"gameplay", "order": 202, "ctx": "tlua", "onDown": "extensions.hotlapGhost_main.ui('clearGates')", "title": "Hotlap Ghost: Clear gates", "desc": "Removes the start/finish line and all sector gates on this map." },
+"hotlapGhost_toggleGhost"    :{"cat":"gameplay", "order": 203, "ctx": "tlua", "onDown": "extensions.hotlapGhost_main.ui('ghost')", "title": "Hotlap Ghost: Ghost on/off", "desc": "Shows or removes the physical ghost car." },
+"hotlapGhost_toggleMode"     :{"cat":"gameplay", "order": 204, "ctx": "tlua", "onDown": "extensions.hotlapGhost_main.ui('mode')", "title": "Hotlap Ghost: Ghost mode (AI driver / exact replay)", "desc": "Switches the ghost between the AI driver and the exact replay; takes effect at the next lap." },
+"hotlapGhost_toggleRecord"   :{"cat":"gameplay", "order": 205, "ctx": "tlua", "onDown": "extensions.hotlapGhost_main.ui('record')", "title": "Hotlap Ghost: Recording on/off", "desc": "Off freezes the current ghost; on records your laps from the next start/finish crossing." },
+"hotlapGhost_toggleEvolve"   :{"cat":"gameplay", "order": 206, "ctx": "tlua", "onDown": "extensions.hotlapGhost_main.ui('evolve')", "title": "Hotlap Ghost: Evolve on/off", "desc": "On: a faster lap replaces the ghost. Off: every valid lap replaces the ghost." }
+}

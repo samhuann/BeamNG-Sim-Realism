@@ -1,0 +1,14 @@
+{
+  "Configuration": "RealCar: 2022+ Civic Si 6MT (FE1)",
+  "Description": "Stand-in for the 2022-2025 Honda Civic Si sedan (FE1): OEM ratios 3.643/2.080/1.361/1.024/0.830/0.686, R 3.673, 4.350 final drive, 2.17 turns lock-to-lock (781 deg). Engine, chassis and tires are the vanilla Vivace Ardente (sedan) 230; its limiter is 6,500 rpm vs the Si's 6,600.",
+  "Config Type": "Custom",
+  "Drivetrain": "FWD",
+  "Transmission": "Manual",
+  "Propulsion": "ICE",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "Turbo",
+  "vehicleSelectorSubCluster": "vehiclesData.vivace.ardente_190d_DCT.vehicleSelectorSubGroup",
+  "vehicleSelectorSubGroup": "vehiclesData.vivace.ardente_190d_DCT.vehicleSelectorSubGroup",
+  "defaultPaintName1": "Gris Anthracite",
+  "Population": 0
+}

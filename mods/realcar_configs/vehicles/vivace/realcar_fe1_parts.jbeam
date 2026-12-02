@@ -1,0 +1,216 @@
+{
+// Copy of vanilla "vivace_transmission_6M_sport"; changed: information.name, gearRatios.
+"realcar_fe1_transmission_6M": {
+    "information":{
+        "authors":"BeamNG (base part), realcar_configs",
+        "name":"RealCar 6-Speed Manual (FE1 Civic Si ratios)",
+        "value":690,
+    },
+    "slotType" : "vivace_transmission",
+    "components":{
+        "transmission":{
+            "disableBellHousingTris":true,
+        },
+    },
+    "slots2": [
+        ["name",                  "allowTypes",              "denyTypes", "default",                  "description"],
+        ["vivace_flywheel",       ["vivace_flywheel"],       [], "vivace_flywheel",          "Flywheel",           {"coreSlot":true}],
+        ["vivace_transfer_case",  ["vivace_transfer_case"],  [], "vivace_transfer_case_FWD", "Transfer Case"],
+        ["vivace_differential_F", ["vivace_differential_F"], [], "vivace_differential_F",    "Front Differential"],
+    ],
+    "powertrain": [
+        ["type", "name", "inputName", "inputIndex"],
+        ["manualGearbox", "gearbox", "clutch", 1, {"deformGroups":["gearbox"]}],
+    ],
+    "gearbox": {
+        "uiName":"Gearbox",
+        "gearRatios":[-3.673, 0, 3.643, 2.08, 1.361, 1.024, 0.83, 0.686],
+        "friction":1.336,
+        "dynamicFriction":0.00136,
+        "torqueLossCoef": 0.0155,
+        "gearboxNode:":["tra1l"],
+
+        "gearWhineCoefsInput":  [0.60, 0.00, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15, 0.15],
+        "gearWhineCoefsOutput": [0.00, 0.00, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30],
+        "gearWhineInputEvent": "event:>Vehicle>Transmission>helical_01>twine_in_tuned",
+        "gearWhineOutputEvent": "event:>Vehicle>Transmission>helical_01>twine_out_tuned",
+
+        //"forwardInputPitchCoef":1
+        //"forwardOutputPitchCoef":1
+        //"reverseInputPitchCoef":0.7
+        //"reverseOutputPitchCoef":0.7
+
+        //"gearWhineInputPitchCoefSmoothing":50
+        //"gearWhineOutputPitchCoefSmoothing":50
+        //"gearWhineInputVolumeCoefSmoothing":10
+        //"gearWhineOutputVolumeCoefSmoothing":10
+
+        //"gearWhineFixedCoefOutput": 0.7
+        //"gearWhineFixedCoefInput": 0.4
+    },
+    "vehicleController": {
+        "calculateOptimalLoadShiftPoints": true,
+        "shiftDownRPMOffsetCoef":1.23,
+        "lowShiftDownRPM":[0,0,0,1400,1500,1400,1400,1400],
+        "lowShiftUpRPM":[0,0,3300,2900,2600,2600,2600],
+    },
+    "flexbodies": [
+         ["mesh", "[group]:", "nonFlexMaterials"],
+         ["vivace_transmission", ["vivace_engine","vivace_transmission"]],
+    ],
+    "props": [
+        ["func"      , "mesh"              , "idRef:", "idX:", "idY:"            , "baseRotation"        , "rotation"                 , "translation"        , "min", "max", "offset", "multiplier"],
+        //manual transmission
+        //["clutch", "vivace_clutchpedal", "f1l","f1r","f6l", {"x":5, "y":0, "z":180}, {"x":-25, "y":0, "z":0}, {"x":0.0, "y":0, "z":0}, 0, 1, 0, 1],
+    ],
+    "nodes": [
+         ["id",    "posX", "posY", "posZ"],
+         {"selfCollision":false},
+         {"collision":true},
+         {"nodeMaterial":"|NM_METAL"},
+         {"frictionCoef":0.5},
+         {"group":"vivace_transmission"},
+         {"nodeWeight":5},
+         ["tra1r",-0.29,-1.375, 0.32],
+         ["tra1l", 0.29,-1.375, 0.32],
+         {"nodeWeight":2},
+         {"selfCollision":true},
+         ["tra2r", 0.37,-1.44, 0.29],
+         ["tra2l", 0.37,-1.663,0.305],
+         {"group":""},
+         //transmission mount node
+         ["em1l",  0.37,-1.5,   0.53, {"nodeWeight":3}],
+    ],
+    "beams": [
+          ["id1:",  "id2:"],
+          //--TRANSMISSION CONE--
+          {"beamType":"|NORMAL", "beamLongBound":1.0, "beamShortBound":1.0},
+          {"beamSpring":6001000,"beamDamp":300},
+          {"beamDeform":175000,"beamStrength":"FLT_MAX"},
+          {"deformGroup":"gearbox", "deformationTriggerRatio":0.001},
+          ["tra1l", "e1r"],
+          ["tra1l", "e3l"],
+          ["tra1l", "e1l"],
+          ["tra1l", "e3r"],
+          ["tra1r", "e2r"],
+          ["tra1r", "e4l"],
+          ["tra1r", "e1r"],
+          ["tra1r", "e3l"],
+          ["tra1r", "e2l"],
+          ["tra1r", "e4r"],
+          ["tra1r", "tra1l"],
+          ["tra2r", "e1r"],
+          ["tra2r", "e3r"],
+          ["tra2l", "e1l"],
+          ["tra2l", "e3l"],
+          ["tra2r", "tra2l"],
+          ["tra2r", "tra1l"],
+          ["tra2l", "tra1l"],
+          ["tra2r", "em1l"],
+          ["tra2l", "em1l"],
+          {"deformGroup":"", "deformationTriggerRatio":""},
+
+          //transmission mount node
+          {"beamSpring":3401000,"beamDamp":150},
+          {"beamDeform":90000,"beamStrength":"FLT_MAX"},
+          ["em1l",  "e3l"],
+          ["em1l",  "e3r"],
+          ["em1l",  "e4l"],
+          ["em1l",  "e4r"],
+          ["em1l",  "e1r"],
+          ["em1l",  "e1l"],
+          ["em1l",  "e2l"],
+          ["em1l",  "e2r"],
+          ["em1l",  "tra1l"],
+          {"beamPrecompression":1, "beamType":"|NORMAL", "beamLongBound":1.0, "beamShortBound":1.0},
+    ],
+    "triangles":[
+        ["id1:",  "id2:",  "id3:"],
+        {"groundModel":"metal"},
+        {"dragCoef":0},
+        ["em1l", "tra2l", "tra2r"],
+        ["tra2l", "e1l", "e1r"],
+        ["e1r", "tra2r", "tra2l"],
+        ["em1l", "tra2r", "tra1l"],
+        ["em1l", "tra1l", "e3r"],
+        ["tra1l", "e1r", "e3r"],
+        ["tra1l", "tra2r", "e1r"],
+        ["e1l", "tra2l", "em1l"],
+        ["em1l", "e3l", "e1l"],
+        ["e3r", "e3l", "em1l"],
+    ],
+},
+// Copy of vanilla "vivace_steering_wide_sport"; changed: information.name, steeringWheelLock on both steering hydros (factor unchanged).
+"realcar_fe1_steering_wide": {
+    "information":{
+        "authors":"BeamNG (base part), realcar_configs",
+        "name":"RealCar Steering (2.17 turns lock-to-lock, 781.2 deg)",
+        "value":390,
+    },
+    "slotType" : "vivace_steering_wide",
+    "slots2": [
+        ["name",                  "allowTypes",              "denyTypes", "default", "description"],
+        ["vivace_power_steering", ["vivace_power_steering"], [], "", "Power Steering"],
+    ],
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["vivace_tierod_F_wide", ["vivace_tierod_F","vivace_hub_F"]],
+    ],
+    "rails": {"steeringrack":{"links:":["fh6r", "fh6l"], "broken:":[], "looped":false, "capped":true},
+    },
+    "slidenodes": [
+        ["id:", "railName", "attached", "fixToRail", "tolerance", "spring", "strength", "capStrength"],
+        ["fx5r", "steeringrack", true, true, 0.0, 14001000, "FLT_MAX", "FLT_MAX"],
+        ["fx5l", "steeringrack", true, true, 0.0, 14001000, "FLT_MAX", "FLT_MAX"],
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$toe_FR_wide", "range", "", "Wheel Alignment", 0.9995, 0.98, 1.02, "Toe Adjust", "Adjusts the wheel toe-in angle", {"subCategory":"Front"}],
+        ["$steer_center_F", "range", "", "Wheel Alignment", 0, -0.002, 0.002, "Toe Left/Right Trim", "Fine tunes the centerpoint of the steering", {"subCategory":"Front"}]
+    ],
+    "nodes": [
+         ["id",   "posX", "posY", "posZ"],
+         //--steering rod--
+         {"selfCollision":false},
+         {"collision":true},
+         {"nodeMaterial":"|NM_METAL"},
+         {"frictionCoef":0.5},
+         {"group":"vivace_tierod_F"},
+         {"nodeWeight":5.25},
+         ["fh6r",-0.35,-1.184, 0.28],
+         ["fh6l", 0.35,-1.184, 0.28],
+         {"group":""},
+    ],
+    "beams": [
+          ["id1:", "id2:"],
+          {"beamPrecompression":1.0, "beamType":"|NORMAL", "beamLongBound":1, "beamShortBound":1},
+          {"beamSpring":10001000,"beamDamp":100,"beamDeform":65000,"beamStrength":225000},
+          ["fh6r", "fh6l",{"vkTag":"steer_rack_F"}],
+          {"beamSpring":15001000},
+          ["fh3r", "fh6r", {"beamPrecompression":"$=$toe_FR_wide-$steer_center_F","beamPrecompressionTime":0.5,"vkTag":"steer_link_FR"}],
+          ["fh3l", "fh6l", {"beamPrecompression":"$=$toe_FR_wide+$steer_center_F","beamPrecompressionTime":0.5,"vkTag":"steer_link_FL"}],
+          //steering damper
+          {"beamPrecompression":1.0, "beamType":"|BOUNDED", "beamLongBound":1.0, "beamShortBound":1.0},
+          {"beamSpring":0,"beamDeform":15120,"beamStrength":37800},
+          {"beamLimitSpring":0,"beamLimitDamp":0},
+          {"beamDamp":50},
+          ["fh3r", "fx1r", {"beamDampVelocitySplit":0.1,"beamDampFast":1000,"dampCutoffHz":500}],
+          ["fh3l", "fx1l", {"beamDampVelocitySplit":0.1,"beamDampFast":1000,"dampCutoffHz":500}],
+          ["fh5r", "fx2r", {"beamDampVelocitySplit":0.1,"beamDampFast":1000,"dampCutoffHz":500}],
+          ["fh5l", "fx2l", {"beamDampVelocitySplit":0.1,"beamDampFast":1000,"dampCutoffHz":500}],
+          {"beamPrecompression":1.0, "beamType":"|NORMAL", "beamLongBound":1, "beamShortBound":1},
+    ],
+
+    "hydros": [
+        ["id1:","id2:"],
+        {"beamPrecompression":1.0, "beamType":"|NORMAL", "beamLongBound":1, "beamShortBound":1},
+        {"beamSpring":11001000,"beamDamp":50,"beamDeform":"FLT_MAX","beamStrength":83250},
+        ["fh6r","fx5l", {"factor":-0.129,"steeringWheelLock":390.6, "inRate":1.25,"outRate":1.25}],
+        ["fh6l","fx5r", {"factor":0.129,"steeringWheelLock":390.6, "inRate":1.25,"outRate":1.25}],
+        {"beamPrecompression":1.0, "beamType":"|NORMAL", "beamLongBound":1, "beamShortBound":1},
+    ],
+    "input": {
+        "FFBcoef":"$=$ffbstrength*6.7",
+    },
+},
+}

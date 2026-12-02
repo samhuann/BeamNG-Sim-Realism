@@ -1,0 +1,23 @@
+{
+  "domElement": "<hotlap-ghost></hotlap-ghost>",
+  "name": "Hotlap Ghost",
+  "types": [
+    "ui.apps.categories.racing"
+  ],
+  "description": "Lap timer with sectors and live delta, plus a physical ghost of your best lap (control panel).",
+  "css": {
+    "left": "10px",
+    "top": "120px",
+    "width": "340px",
+    "height": "430px",
+    "min-width": "280px",
+    "min-height": "160px"
+  },
+  "author": "hotlap_ghost",
+  "version": "1.0",
+  "directive": "hotlapGhost",
+  "category": "Gameplay",
+  "isAuxiliary": false,
+  "interactive": "required",
+  "vue": true
+}

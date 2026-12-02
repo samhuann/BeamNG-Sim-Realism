@@ -1,0 +1,12 @@
+{
+  "Configuration": "RealCar: 2024+ Mustang GT 6MT (S650)",
+  "Description": "Stand-in for the 2024-2026 Ford Mustang GT (S650) with the Getrag MT-82-D4 6-speed: OEM ratios 3.23/2.10/1.42/1.00/0.81/0.62, R 3.32, 3.55 final drive, 7,500 rpm rev limit, ~2.8 turns lock-to-lock (1008 deg, estimate). Engine: an APPROXIMATE Gen-4 Coyote 5.0 torque curve hitting Ford's 480 hp @ 7,150 rpm and 415 lb-ft @ 4,900 rpm (the shape between those points is estimated, not a published curve) on the vanilla Bastion 5.7 V8's inertia, friction, thermals and sound. Chassis and tires are the vanilla Bastion 5.7 Sport.",
+  "Config Type": "Custom",
+  "Drivetrain": "RWD",
+  "Transmission": "Manual",
+  "Propulsion": "ICE",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "NA",
+  "defaultPaintName1": "tangerine_rush",
+  "Population": 0
+}

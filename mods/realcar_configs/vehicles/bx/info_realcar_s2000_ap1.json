@@ -1,0 +1,14 @@
+{
+  "Configuration": "RealCar: 2000-03 S2000 6MT (AP1)",
+  "Description": "Stand-in for the 2000-2003 Honda S2000 (AP1): ratios 3.133/2.045/1.481/1.161/0.970/0.810 with the gearbox's internal 1.160 reduction folded into the final drive (4.10 x 1.160 = 4.756), 2.4 turns lock-to-lock (864 deg). Reverse ratio was not found, so the vanilla BX reverse is kept. Engine is the vanilla 200BX Type-LS 2.0 (7,000 rpm, not the F20C's 9,000).",
+  "Config Type": "Custom",
+  "Body Style": "Liftback",
+  "Drivetrain": "RWD",
+  "Transmission": "Manual",
+  "Propulsion": "ICE",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "NA",
+  "vehicleSelectorSubGroup": "vehiclesData.bx.200bx_base_A.vehicleSelectorSubGroup",
+  "defaultPaintName1": "Bermuda Blue",
+  "Population": 0
+}

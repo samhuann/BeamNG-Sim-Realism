@@ -1,0 +1,14 @@
+{
+  "Configuration": "RealCar: 2022+ GR86 6MT (ZN8)",
+  "Description": "Stand-in for the 2022+ Toyota GR86 (ZN8): OEM ratios 3.626/2.189/1.541/1.213/1.000/0.767, R 3.438, 4.100 final drive (UK/AU sheets; US not confirmed), 2.5 turns lock-to-lock (900 deg). Engine, chassis and tires are the vanilla 240BX coupe 2.4.",
+  "Config Type": "Custom",
+  "Body Style": "Coupe",
+  "Drivetrain": "RWD",
+  "Transmission": "Manual",
+  "Propulsion": "ICE",
+  "Fuel Type": "Gasoline",
+  "Induction Type": "NA",
+  "vehicleSelectorSubGroup": "vehiclesData.bx.240bx_coupe_dx_A.vehicleSelectorSubGroup",
+  "defaultPaintName1": "Charcoal",
+  "Population": 0
+}

@@ -1,0 +1,166 @@
+{
+// Copy of vanilla "bx_transmission_5M"; changed: information.name, gearRatios (6th gear added).
+"realcar_s2000_transmission_6M": {
+    "information":{
+        "authors":"BeamNG (base part), realcar_configs",
+        "name":"RealCar 6-Speed Manual (S2000 AP1 ratios)",
+        "value":390,
+    },
+    "slotType" : "bx_transmission",
+    "slots2": [
+        ["name",        "allowTypes",    "denyTypes", "default",     "description"],
+        ["bx_flywheel", ["bx_flywheel"], [],          "bx_flywheel", "Flywheel",    {"coreSlot":true}],
+    ],
+    "powertrain": [
+        ["type", "name", "inputName", "inputIndex"],
+        ["frictionClutch", "clutch", "mainEngine", 1],
+        ["manualGearbox", "gearbox", "clutch", 1],
+    ],
+    "gearbox": {
+        "uiName":"Gearbox",
+        "gearRatios":[-3.35, 0, 3.133, 2.045, 1.481, 1.161, 0.97, 0.81],
+        "friction": 0.8,
+        "dynamicFriction": 0.00077,
+        "torqueLossCoef": 0.0155,
+        "gearboxNode:":["tra1"],
+
+        "gearWhineCoefsInput":  [0.60, 0.00, 0.12, 0.12, 0.12, 0.12, 0.12, 0.12, 0.12, 0.12],
+        "gearWhineCoefsOutput": [0.00, 0.00, 0.24, 0.24, 0.24, 0.24, 0.24, 0.24, 0.24, 0.24],
+        "gearWhineInputEvent": "event:>Vehicle>Transmission>helical_01>twine_in",
+        "gearWhineOutputEvent": "event:>Vehicle>Transmission>helical_01>twine_out",
+
+        //"forwardInputPitchCoef":1
+        //"forwardOutputPitchCoef":1
+        //"reverseInputPitchCoef":0.7
+        //"reverseOutputPitchCoef":0.7
+
+        //"gearWhineInputPitchCoefSmoothing":50
+        //"gearWhineOutputPitchCoefSmoothing":50
+        //"gearWhineInputVolumeCoefSmoothing":10
+        //"gearWhineOutputVolumeCoefSmoothing":10
+
+        //"gearWhineFixedCoefOutput": 0.7
+        //"gearWhineFixedCoefInput": 0.4
+    },
+    "vehicleController": {
+        "calculateOptimalLoadShiftPoints": true,
+        "lowShiftDownRPM":[0,0,0,1600,1900,1700,1600],
+        "lowShiftUpRPM":[0,0,3400,2800,2700,2600],
+    },
+    "flexbodies": [
+        ["mesh", "[group]:", "nonFlexMaterials"],
+        ["bx_transmission", ["bx_engine","bx_transmission"]],
+        ["bx_transmission_brace", ["bx_engine","bx_transmission"]],
+    ],
+    "nodes": [
+         ["id", "posX", "posY", "posZ"],
+         {"frictionCoef":0.5},
+         {"nodeMaterial":"|NM_METAL"},
+         {"selfCollision":false},
+         {"collision":true},
+         {"group":"bx_transmission"},
+         {"nodeWeight":19},
+         ["tra1", 0.0, -0.09, 0.32],
+         {"group":""},
+    ],
+    "beams":[
+        ["id1:", "id2:"],
+        {"beamPrecompression":1,"beamType":"|NORMAL", "beamLongBound":1.0, "beamShortBound":1.0},
+        //--TRANSMISSION CONE--
+        {"beamSpring":7700550,"beamDamp":125},
+        {"beamDeform":660000,"beamStrength":"FLT_MAX"},
+        ["tra1","e1r"],
+        ["tra1","e3r"],
+        ["tra1","e1l"],
+        ["tra1","e3l"],
+        {"beamPrecompression":1, "beamType":"|NORMAL", "beamLongBound":1.0, "beamShortBound":1.0},
+    ],
+},
+// Copy of vanilla "bx_steering"; changed: information.name, steeringWheelLock on both steering hydros (factor unchanged).
+"realcar_s2000_steering": {
+    "information":{
+        "authors":"BeamNG (base part), realcar_configs",
+        "name":"RealCar Steering (2.4 turns lock-to-lock, 864 deg)",
+        "value":150,
+    },
+    "slotType" : "bx_steering",
+    "slots2": [
+        ["name",              "allowTypes",          "denyTypes", "default", "description"],
+        ["bx_power_steering", ["bx_power_steering"], [],          "",        "Power Steering"],
+    ],
+    "flexbodies": [
+         ["mesh", "[group]:", "nonFlexMaterials"],
+         ["bx_tierod_F", ["bx_tierod_F", "bx_steeringbox_F", "bx_lowermounts_a_F"]],
+    ],
+    "rails": {
+        "steeringrack":{
+            "links:":["fh6r", "fh6l"], "broken:":[], "looped":false, "capped":true,
+        },
+    },
+    "slidenodes": [
+        ["id:", "railName", "attached", "fixToRail", "tolerance", "spring", "strength", "capStrength"],
+        ["fx5r", "steeringrack", true, true, 0.0, 15001000, "FLT_MAX", "FLT_MAX"],
+        ["fx5l", "steeringrack", true, true, 0.0, 15001000, "FLT_MAX", "FLT_MAX"],
+    ],
+    "nodes": [
+         ["id", "posX", "posY", "posZ"],
+         //--steering rod--
+         {"selfCollision":false},
+         {"collision":true},
+         {"nodeMaterial":"|NM_METAL"},
+         {"frictionCoef":0.5},
+         {"group":"bx_tierod_F"},
+         {"nodeWeight":5.25},
+         ["fh6r", -0.3061, -1.171, 0.2845],
+         ["fh6l",  0.3061, -1.171, 0.2845],
+         {"group":""},
+    ],
+    "variables": [
+        ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
+        ["$toe_FR", "range", "", "Wheel Alignment", 1.0008, 0.99, 1.01, "Toe Adjust", "Adjusts the wheel toe-in angle", {"subCategory":"Front"}],
+        ["$steer_center_F", "range", "", "Wheel Alignment", 0, -0.002, 0.002, "Steering L/R Trim", "Fine tunes the centerpoint of the steering", {"subCategory":"Front"}]
+    ],
+    "beams": [
+            ["id1:","id2:"],
+            //tie rods
+            {"beamPrecompression":1.0, "beamType":"|NORMAL", "beamLongBound":1, "beamShortBound":1},
+            {"beamSpring":10001000,"beamDamp":100,"beamDeform":101500,"beamStrength":125000},
+            ["fh6r","fh6l", {"vkTag":"steer_rack_F"}],
+            {"beamSpring":18001000,"beamDamp":100},
+            {"beamDeform":65000,"beamStrength":125000},
+            ["fh3r","fh6r", {"vkTag":"steer_link_FR", "beamPrecompression":"$=$toe_FR+$steer_center_F","beamPrecompressionTime":0.5}],
+            ["fh3l","fh6l", {"vkTag":"steer_link_FL", "beamPrecompression":"$=$toe_FR-$steer_center_F","beamPrecompressionTime":0.5}],
+            //steering damper
+            {"deformLimitExpansion":""},
+            {"beamPrecompression":1.0, "beamType":"|BOUNDED", "beamLongBound":1.0, "beamShortBound":1.0},
+            {"beamLimitSpring":0,"beamLimitDamp":0},
+            {"beamSpring":0, "beamDamp":60},
+            ["fh3r","fx1r", {"beamDampVelocitySplit":0.1,"beamDampFast":800,"dampCutoffHz":750}],
+            ["fh3l","fx1l", {"beamDampVelocitySplit":0.1,"beamDampFast":800,"dampCutoffHz":750}],
+            ["fh5r","fx2r", {"beamDampVelocitySplit":0.1,"beamDampFast":800,"dampCutoffHz":750}],
+            ["fh5l","fx2l", {"beamDampVelocitySplit":0.1,"beamDampFast":800,"dampCutoffHz":750}],
+            {"beamPrecompression":1.0, "beamType":"|NORMAL", "beamLongBound":1, "beamShortBound":1},
+            {"deformLimitExpansion":1.1},
+    ],
+    "triangles": [
+          ["id1:","id2:","id3:"],
+          {"triangleType":"NONCOLLIDABLE"},
+          ["fx2r", "fx5r", "fx2l"],
+          ["fx5r", "fx5l", "fx2l"],
+          ["fh6l", "fx2l", "fx5l"],
+          ["fx5r", "fx2r", "fh6r"],
+          {"triangleType":"NORMALTYPE"},
+    ],
+    "hydros": [
+            ["id1:","id2:"],
+            {"beamPrecompression":1.0, "beamType":"|NORMAL", "beamLongBound":1, "beamShortBound":1},
+            {"beamSpring":10001000,"beamDamp":50,"beamDeform":"FLT_MAX","beamStrength":92500},
+            ["fh6r","fx5l", {"factor":-0.135,"steeringWheelLock":432,"inRate":1.25,"outRate":1.25}],
+            ["fh6l","fx5r", {"factor": 0.135,"steeringWheelLock":432,"inRate":1.25,"outRate":1.25}],
+            {"beamPrecompression":1.0, "beamType":"|NORMAL", "beamLongBound":1, "beamShortBound":1},
+    ],
+    "input": {
+        "FFBcoef":"$=$ffbstrength*9",
+    },
+},
+}
