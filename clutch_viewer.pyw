@@ -190,9 +190,9 @@ class Viewer:
         self.range.pack(anchor="w",pady=(4,9))
         self.car = label(body, "Drive a manual car in BeamNG to see its grip range.", 10, wraplength=420, justify="left")
         self.car.pack(anchor="w", pady=(0,10))
-        label(body,"For cars without a profile, hold the pedal where you want to feel a light pull.",
+        label(body,"Hold the pedal where you want every manual car to start pulling.",
               wraplength=420,justify="left").pack(anchor="w")
-        self.button=tk.Button(body,text="Save preferred bite here",command=self.save,bg="#8be2c2",fg="#10241d",
+        self.button=tk.Button(body,text="Use this bite for every car",command=self.save,bg="#8be2c2",fg="#10241d",
                               activebackground="#a7f2d6",font=("Segoe UI",11,"bold"),padx=12,pady=5)
         self.button.pack(anchor="w",pady=(7,5))
         self.status=label(body,"",9,"#c7d6d4",wraplength=420,justify="left")
@@ -208,7 +208,7 @@ class Viewer:
         self.root.after(80,self.tick)
 
     def show_preference(self):
-        self.status.config(text=f"Gold mark · preferred bite at {self.mark:.1%} pressed")
+        self.status.config(text=f"Gold mark · light pull in every car at {self.mark:.1%} pressed")
 
     def save(self):
         if not self.device:
@@ -266,13 +266,14 @@ class Viewer:
                 if ack.get("id") == self.calibration_id and ack != self.last_report:
                     profile = PROFILE_LABELS.get(ack["profile"], ack["profile"])
                     if ack.get("personal"):
-                        profile = "Personal fallback"
+                        profile = "Your shared bite point"
                     first, full = ack["firstGripPedal"], ack["fullGripPedal"]
-                    model = {"fr04": "Carbonworks F4", "bmw_e36": "BMW E36", "mate30": "BMW E30", "estr34": "Skyline R34"}.get(
+                    model = {"fr04": "Carbonworks F4", "bmw_e36": "BMW E36", "mate30": "BMW E30",
+                             "estr34": "Skyline R34", "sunburst": "Hirochi Sunburst", "sunburst2": "Hirochi Sunburst"}.get(
                         ack["model"].lower(), ack["model"])
                     description = model if model == profile else f"{model} · {profile}"
                     self.car.config(text=f"Last manual car · {description}\n"
-                                         f"Blue band · first grip at {first:.1%} pressed, full grip at {full:.1%}.")
+                                         f"Blue band · grip builds from {first:.1%} to {full:.1%} pressed.")
                     self.last_report = ack
             except (OSError,ValueError,TypeError,KeyError):
                 pass

@@ -194,6 +194,7 @@ local min, max, sqrt, abs = math.min, math.max, math.sqrt, math.abs
 local RPM = math.pi / 30  -- rpm -> rad/s
 
 local cfg = PROFILES.default
+local stockBiteStart, stockBiteWidth
 local carName, profileName, clutchProfileName = "?", "default", "default"
 local seenGearbox, gearbox, clutch  -- device seen last frame, and the supported gearbox / its friction clutch
 local autoClutch = true
@@ -380,15 +381,14 @@ local function readPedalSettings()
   local setup = jsonReadFile and jsonReadFile('settings/manual_realism/clutch.json')
   if type(setup) ~= 'table' then setup = {} end
   local first, full = tonumber(setup.releaseAtFirstGrip), tonumber(setup.releaseAtFullGrip)
-  local personal = false
-  if clutchProfileName == "default" then
-    cfg.biteStart, cfg.biteWidth, cfg.pedalMidpoint = PROFILES.default.biteStart, PROFILES.default.biteWidth, nil
-    if first and full and first >= 0 and full <= 1 and full > first then
-      personal = true
-      cfg.biteStart, cfg.biteWidth = first, full - first
-      local midpoint = tonumber(setup.pedalMidpoint)
-      if midpoint and midpoint > 0.02 and midpoint < 0.98 then cfg.pedalMidpoint = midpoint end
-    end
+  local personal = first ~= nil and full ~= nil and first >= 0 and full <= 1 and first < full
+  cfg.pedalMidpoint = nil
+  if personal then
+    cfg.biteStart, cfg.biteWidth = first, full - first
+    local midpoint = tonumber(setup.pedalMidpoint)
+    if midpoint and midpoint > 0.02 and midpoint < 0.98 then cfg.pedalMidpoint = midpoint end
+  else
+    cfg.biteStart, cfg.biteWidth = stockBiteStart, stockBiteWidth
   end
   local calibration = setup.calibrationId or false
   if calibration ~= lastCalibration and playerInfo and playerInfo.anyPlayerSeated then
@@ -449,6 +449,7 @@ local function onExtensionLoaded()
     local curve = PROFILES[clutchProfileName]
     cfg.biteStart, cfg.biteWidth, cfg.cdvRate = curve.biteStart, curve.biteWidth, curve.cdvRate
   end
+  stockBiteStart, stockBiteWidth = cfg.biteStart, cfg.biteWidth
   M.cfg, M.clutchProfile = cfg, clutchProfileName
   detect()
   if not gearbox then

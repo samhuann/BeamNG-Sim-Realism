@@ -106,7 +106,7 @@ def profiles(g):
 
 
 PREFERENCE = """
-  setup = {calibrationId="saved", pedalMidpoint=0.5, releaseAtFirstGrip=0.196, releaseAtFullGrip=0.516, directPedal=true}
+  setup = {calibrationId="saved", pedalMidpoint=0.5, releaseAtFirstGrip=0.236, releaseAtFullGrip=0.556, directPedal=true}
   jsonReadFile = function() return setup end
   playerInfo.anyPlayerSeated = true
   reports = {}
@@ -118,37 +118,47 @@ PREFERENCE = """
 """
 
 
-def test_car_profiles_keep_their_own_bite_and_delay_after_saving_a_preference():
-    for model, profile, first, width, delay in [
-        ("BMW_E36", "e36", .5, .2, 6), ("sunburst2", "focus_st", .74, .12, None),
-        ("MatE30", "e30", .5, .2, None), ("another_mod", "default", .196, .32, None),
+def test_saved_bite_controls_the_actual_clutch_in_named_and_unlisted_cars():
+    for model, profile, delay in [
+        ("BMW_E36", "e36", 6), ("sunburst2", "focus_st", None), ("sunburst", "default", None),
+        ("MatE30", "e30", None), ("another_mod", "default", None),
     ]:
         rt, g, loaded = load(model, pre=PREFERENCE)
         cfg = g.M.cfg
         assert loaded is not False and g.M.clutchProfile == profile
-        assert near(cfg.biteStart, first) and near(cfg.biteWidth, width) and cfg.cdvRate == delay
-        assert near(g.M.pedalToRatio(.74, cfg)**2, .104 if profile == "default" else 0)
+        assert near(cfg.biteStart, .236) and near(cfg.biteWidth, .32) and cfg.cdvRate == delay
+        assert g.reports[1].personal and near(g.reports[1].firstGripPedal, .764) and near(g.reports[1].fullGripPedal, .444)
+        for pedal, capacity in [(1, 0), (.77, 0), (.70, .104), (.604, .5), (.44, 1), (0, 1)]:
+            for _ in range(12):
+                g.frame(pedal, DT)
+            assert near(g.clutchDev.clutchRatio**2, capacity), (model, pedal)
         rt.execute('setup.pedalMidpoint = .72; setup.releaseAtFirstGrip = .3; setup.releaseAtFullGrip = .62; setup.calibrationId = "new"')
         rt.eval("frame(1, 0.6)")
-        assert near(g.M.physicalPedal(.72), .5 if profile == "default" else .72)
-        assert near(cfg.biteStart, .3 if profile == "default" else first) and cfg.cdvRate == delay
+        assert near(g.M.physicalPedal(.72), .5)
+        assert near(cfg.biteStart, .3) and cfg.cdvRate == delay
         report = g.reports[2]
-        assert report.profile == profile and report.personal == (profile == "default")
+        assert report.profile == profile and report.personal
         assert near(g.M.pedalToRatio(report.firstGripPedal, cfg), 0)
         assert near(g.M.pedalToRatio(report.fullGripPedal, cfg), 1)
         assert g.frame(1., DT) == 0 and near(g.frame(0., DT), delay * DT if delay else 1)
         assert len(g.reports) == 2
+        rt.execute('setup = {calibrationId="invalid", releaseAtFirstGrip=.9, releaseAtFullGrip=.2}; frame(1, .6)')
+        stock = g.M.PROFILES[profile]
+        assert not g.reports[3].personal and cfg.pedalMidpoint is None
+        assert cfg.biteStart == stock.biteStart and cfg.biteWidth == stock.biteWidth
 
 
 def test_r34_clutch_follows_the_fitted_transmission_and_has_free_travel():
     for part, profile in [("6M", "skyline_r34_gtr"), ("6M_race", "race"), ("6M_sq", "race"), ("5M", "default")]:
         pre = PREFERENCE + f'v.data.activeParts = {{}}; v.config = {{parts={{transmission="estr34_transmission_{part}"}}}}'
         rt, g, _ = load("estr34", gearbox="sequentialGearbox" if part == "6M_sq" else "manualGearbox", pre=pre)
-        assert g.M.clutchProfile == profile and g.reports[1].personal == (profile == "default")
+        assert g.M.clutchProfile == profile and g.reports[1].personal
+        assert near(g.frame(.70, DT)**2, .104)
+        rt.execute('setup = {}; frame(1, .6)')
         if profile == "skyline_r34_gtr":
             for pedal, capacity in [(1, 0), (.60, 0), (.55, .15625), (.50, .5), (.45, .84375), (.40, 1), (0, 1)]:
                 assert near(g.frame(pedal, DT) ** 2, capacity), pedal
-            assert near(g.reports[1].firstGripPedal, .6) and near(g.reports[1].fullGripPedal, .4)
+            assert near(g.reports[2].firstGripPedal, .6) and near(g.reports[2].fullGripPedal, .4)
 
 
 def test_realcar_clutch_follows_the_fitted_gearbox_or_saved_build():
@@ -166,8 +176,8 @@ def test_realcar_clutch_follows_the_fitted_gearbox_or_saved_build():
         pre = f'v.config = {{partConfigFilename="/vehicles/{model}/{pc.name}"}}'
         rt, g, _ = load(model, pre=PREFERENCE + pre)
         assert g.M.clutchProfile == profile, pc.name
+        assert g.reports[1].personal and near(g.M.pedalToRatio(.70, g.M.cfg)**2, .104)
         if profile == "default":
-            assert g.reports[1].personal and near(g.M.cfg.biteStart, .196)
             continue
         parts = json.loads(pc.read_text())["parts"]
         transmission = next(value for value in parts.values() if value.startswith("realcar_") and
@@ -178,7 +188,9 @@ def test_realcar_clutch_follows_the_fitted_gearbox_or_saved_build():
                             + f'{source} = {{drivetrain="{transmission}"}}')
             assert g.M.clutchProfile == profile
             curve = g.M.PROFILES[profile]
-            assert g.M.cfg.biteStart == curve.biteStart and g.M.cfg.cdvRate == curve.cdvRate
+            assert near(g.M.cfg.biteStart, .236) and g.M.cfg.cdvRate == curve.cdvRate
+            rt.execute('setup = {}; frame(1, .6)')
+            assert g.M.cfg.biteStart == curve.biteStart and g.M.cfg.biteWidth == curve.biteWidth
     assert not expected
 
 
@@ -200,7 +212,7 @@ def test_viewer_report_recovers_from_a_write_error_and_switching_back_to_the_car
 def test_sequential_launch_clutch_preserves_the_transmission_controller():
     rt, g, loaded = load("fr04", gears=6, gearbox="sequentialGearbox", pre=PREFERENCE)
     assert loaded is not False and g.M.clutchProfile == "race"
-    assert g.frame(1, DT) == 0 and near(g.frame(.40, DT)**2, .5) and g.frame(0, DT) == 1
+    assert g.frame(1, DT) == 0 and near(g.frame(.70, DT)**2, .104) and g.frame(0, DT) == 1
     g.controller.mainController.shiftToGearIndex(7)
     assert g.shiftCalls[1] == 7
     rt.execute("input.clutch=0; electrics.values.clutchRatio=0.12; M.updateGFX(.016)")

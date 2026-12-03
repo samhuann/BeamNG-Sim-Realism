@@ -324,7 +324,7 @@ Bite = center of the engagement band, as a fraction of travel from the top. Band
 
 Nissan specifies 169–179 mm pedal height, 5–12 mm free play and a pedal height above 81 mm at clutch release. The service data gives an adjustment limit. It does not give the torque-capacity curve or a bite percentage. Pedal height above the floor and distance travelled by the pedal are different measurements. [Nissan Skyline R34 service supplement, SD-5](https://www.yariksteel.ru/manual/R34/R34_Service_supplement_1.pdf#page=192)
 
-For the stock six-speed in the `estr34` mod, the simulation starts taking up drive at 60% pressed, reaches half capacity at 50%, and locks at 40%. This mid-travel estimate leaves room to modulate on launch. The race and sequential transmissions use the race curve. The five-speed uses the generic manual or the driver's saved preference.
+The factory profile for the stock six-speed in the `estr34` mod starts taking up drive at 60% pressed, reaches half capacity at 50%, and locks at 40%. This mid-travel estimate leaves room to modulate on launch. The race and sequential transmissions have the race curve, and the five-speed has the generic manual curve. A driver's saved bite preference takes precedence across all of them.
 
 ### Gaps
 - The whole table should be recalibrated once the user has a luggage-scale force reading on their own 2026 GT (force at 25/50/75/100% travel, total travel in mm, and the pedal heights where drag starts and full lock-up occurs). A single real anchor would let every other row be scaled from the relative ranking.
