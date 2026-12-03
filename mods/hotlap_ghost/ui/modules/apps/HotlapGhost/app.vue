@@ -11,21 +11,38 @@
         <button type="button" class="hlg-minimize" title="Minimize ghost racing"
           aria-label="Minimize ghost racing" aria-expanded="true" @click="setMinimized(true)">−</button>
       </header>
+      <button type="button" class="driver-toggle" :aria-expanded="driversOpen" @click="driversOpen = !driversOpen">
+        <span>Driving <b>{{ driverLabel(st.driver) }}</b></span><span>{{ driversOpen ? 'Close ▴' : 'Switch driver ▾' }}</span>
+      </button>
+      <div v-if="driversOpen" class="driver-picker">
+        <div class="driver-list" role="group" aria-label="Choose who is driving">
+          <button v-for="d in st.drivers" :key="d.id" type="button" :aria-pressed="st.driver === d.id"
+            @click="chooseDriver(d.id)">{{ d.name }}</button>
+        </div>
+        <form class="driver-form" @submit.prevent="addDriver">
+          <input v-model="newDriver" v-bng-text-input type="text" maxlength="32" placeholder="Driver name"
+            aria-label="New driver name" autocomplete="off" />
+          <button type="submit" :disabled="!newDriver.trim()">Add driver</button>
+        </form>
+        <p v-if="st.nextDriver" role="status">Saving this run. {{ driverLabel(st.nextDriver) }} drives next.</p>
+        <p v-else-if="driverNotice" role="status">{{ driverNotice }}</p>
+        <p v-else-if="st.taking || (st.running && st.valid)">Switching drivers ends the unfinished run.</p>
+      </div>
       <h3 :class="{ live: st.taking }">{{ heading }}</h3>
       <p aria-live="polite">{{ instruction }}</p>
       <div v-if="st.result && !busy" class="result" role="status" :class="{ ahead: st.result.outcome === 'win', behind: st.result.outcome === 'loss' }">
         <strong>{{ verdict }}</strong>
-        <span v-if="st.result.save === 'saved'">This drive is your new rival.</span>
+        <span v-if="st.result.save === 'saved'">{{ driverLabel(st.result.driver) }}’s {{ st.result.firstPersonal ? 'first rival' : 'new best' }} is ready to race.</span>
         <span v-else-if="st.result.save === 'saving'">Saving the new rival…</span>
         <span v-else-if="st.result.save === 'failed'">Save failed. The previous rival is still available.</span>
-        <small>You {{ fmt(st.result.time) }}<template v-if="st.result.previous != null"> · Rival {{ fmt(st.result.previous) }}</template></small>
+        <small>You {{ fmt(st.result.time) }}<template v-if="st.result.previous != null"> · {{ driverLabel(st.result.rivalDriver) }}’s ghost {{ fmt(st.result.previous) }}</template></small>
       </div>
       <div class="actions">
         <button class="start" :disabled="!st.player || busy" @click="cmd('startRecording')">{{ st.hasReplay ? 'Record new route' : 'Start recording' }}</button>
         <button class="stop" :disabled="!st.taking" @click="cmd('stopRecording')">Stop &amp; save</button>
       </div>
       <div v-if="st.hasReplay || st.last != null" class="times">
-        <span v-if="st.hasReplay">Best <b>{{ fmt(st.best) }}</b></span>
+        <span v-if="st.hasReplay">{{ driverLabel(st.rivalDriver) }}’s best <b>{{ fmt(st.best) }}</b></span>
         <span v-if="st.last != null">Last <b>{{ fmt(st.last) }}</b></span>
         <span v-if="st.running && !busy && tick.d != null" :class="tick.d > 0 ? 'behind' : 'ahead'">{{ diff(tick.d) }}</span>
       </div>
@@ -39,7 +56,7 @@
         <div class="tools"><button @click="cmd('setSF')">Set lap line here</button><button :disabled="!st.sf || st.pointToPoint" @click="cmd('addSector')">Add sector</button></div>
         <div class="tools"><select v-model="layout" @focus="cmd('layouts')"><option value="">Choose circuit</option><option v-for="l in layouts" :key="l.id" :value="l.id">{{ l.name }}</option></select><button :disabled="!layout" @click="cmd('useLayout', layout)">Load circuit</button></div>
         <div v-for="s in st.splits" :key="s.i">Sector {{ s.i }} · {{ fmt(s.split) }} {{ diff(s.diff) }}</div>
-        <div class="tools"><button :disabled="!st.sf" @click="confirmAction('clearGates')">{{ pending === 'clearGates' ? 'Confirm clear' : 'Clear course lines' }}</button><button :disabled="!st.hasReplay" @click="confirmAction('deleteBest')">{{ pending === 'deleteBest' ? 'Confirm delete' : 'Delete saved ghost' }}</button></div>
+        <div class="tools"><button :disabled="!st.sf" @click="confirmAction('clearGates')">{{ pending === 'clearGates' ? 'Confirm clear' : 'Clear course lines' }}</button><button :disabled="!st.ownReplay || st.savingBest" @click="confirmAction('deleteBest')">{{ pending === 'deleteBest' ? 'Confirm delete' : 'Delete my ghost' }}</button></div>
       </details>
     </section>
   </div>
@@ -48,9 +65,22 @@
 import { ref, computed, onMounted, onUnmounted } from "vue"
 import { useBridge } from "@/bridge"
 import { useEvents } from "@/services/events"
+import { vBngTextInput } from "@/common/directives"
 const { api } = useBridge()
 const events = useEvents()
 const st = ref({ opts: {} }), tick = ref({}), layout = ref(""), layouts = ref([]), pending = ref("")
+const driversOpen = ref(false), newDriver = ref(""), driverNotice = ref("")
+const driverLabel = id => st.value.drivers?.find(d => d.id === id)?.name || "Main"
+const usingMain = computed(() => st.value.hasReplay && st.value.rivalDriver !== st.value.driver)
+function addDriver() {
+  driverNotice.value = ""
+  if (newDriver.value.trim()) cmd("addDriver", newDriver.value.trim())
+}
+function chooseDriver(id) {
+  driverNotice.value = ""
+  if (id === st.value.driver && !st.value.nextDriver) driversOpen.value = false
+  else cmd("selectDriver", id)
+}
 const minimizedKey = "hotlapGhost.hud.minimized"
 const transparentKey = "hotlapGhost.hud.transparent"
 function readFlag(key) {
@@ -90,7 +120,7 @@ const heading = computed(() => {
   if (s.taking) return "● Recording your drive"
   if (!s.player) return "Waiting for a vehicle"
   if (s.running && !s.valid) return "Attempt canceled"
-  if (racing.value) return o.value.ghost ? "Racing your best time" : "Timing your run"
+  if (racing.value) return o.value.ghost ? (usingMain.value ? "Racing Main’s ghost" : "Racing your best time") : "Timing your run"
   if (s.hasReplay && s.last != null && !s.running) return "Run finished"
   if (s.hasReplay) return "Rival ready"
   if (s.recordingLap && s.valid) return "Recording a circuit lap"
@@ -103,6 +133,7 @@ const instruction = computed(() => {
   if (!s.player) return "Spawn a car in Freeroam to record a drive."
   if (s.running && !s.valid) return (s.reason || "Run interrupted") + ". Cross START again for a fresh attempt."
   if (s.msg && /canceled|could not|timed out/i.test(s.msg)) return s.msg
+  if (usingMain.value) return (racing.value ? "Finish this run" : "Cross START and finish once") + " to set your own rival, even if Main is faster."
   if (racing.value) return s.pointToPoint ? "Follow your recorded route through yellow FINISH. Your attempt is being timed automatically." : "Follow the circuit and cross the lap line to compare times."
   if (s.hasReplay) return o.value.ghost ? "Cross blue START in the arrow’s direction. Faster runs automatically become your rival." : "Cross START to race the clock. Faster runs still update your best."
   if (s.recordingLap && s.valid) return "Cross the lap line to save a complete lap, or start a new recording here."
@@ -116,7 +147,7 @@ function fmt(t) {
 function diff(t) { return t == null ? "" : (t >= 0 ? "+" : "−") + Math.abs(t).toFixed(3) + " s" }
 const clock = computed(() => fmt(st.value.taking || st.value.running && st.value.valid ? tick.value.t : st.value.last))
 function cmd(name, value) {
-  const arg = value === undefined ? "" : ", " + JSON.stringify(value)
+  const arg = value === undefined ? "" : ", " + api.serializeToLua(value)
   api.engineLua("extensions.hotlapGhost_main.ui(" + JSON.stringify(name) + arg + ")")
 }
 function confirmAction(name) {
@@ -127,6 +158,16 @@ function confirmAction(name) {
 }
 events.on("HotlapGhostState", s => {
   if (!s) return
+  if (s.driverError) driverNotice.value = s.driverError
+  if (s.driverAdded) {
+    newDriver.value = ""
+    driverNotice.value = "Select the new driver’s name to hand over."
+  }
+  if (st.value.driver && s.driver !== st.value.driver) {
+    driversOpen.value = false
+    driverNotice.value = pending.value = ""
+    clearTimeout(confirmTimer)
+  }
   if (s.taking !== st.value.taking || !s.running && !s.taking) tick.value = {}
   st.value = s
   if (s.layouts) layouts.value = s.layouts
@@ -160,6 +201,15 @@ onUnmounted(() => clearTimeout(confirmTimer))
 .hlg-restore:hover,.hlg-restore:focus-visible,.hlg-minimize:focus-visible { color:white; background:rgba(17,21,26,.8); outline:1px solid white; }
 header,.times,.actions,.tools { display:flex; align-items:center; justify-content:space-between; gap:7px; }
 header { color:#cbd5df; } header strong,.times b { font-variant-numeric:tabular-nums; } header strong { margin-left:auto; font-size:17px; color:white; }
+.driver-toggle { display:flex; align-items:center; justify-content:space-between; gap:6px; width:100%; margin:5px 0; background:transparent; text-align:left; }
+.driver-toggle span:first-child,.driver-list button { overflow-wrap:anywhere; }
+.driver-toggle span:last-child { flex:none; font-size:11px; }
+.driver-picker { margin-bottom:7px; }
+.driver-list,.driver-form { display:flex; gap:4px; margin:4px 0; }
+.driver-list { flex-wrap:wrap; }
+.driver-list button[aria-pressed="true"] { border-color:#89e7bb; color:#89e7bb; }
+.driver-form input { min-width:0; flex:1; box-sizing:border-box; border:1px solid #667481; border-radius:3px; padding:4px 6px; background:#222a31; color:white; }
+.driver-picker p { font-size:12px; }
 h3 { font-size:17px; margin:6px 0 2px; } h3.live,.behind { color:#ff9b89; } .ahead { color:#89e7bb; }
 p { margin:2px 0 8px; } button,select { color:white; background:#313b46; border:1px solid #667481; border-radius:3px; padding:5px 7px; cursor:pointer; }
 .actions button { flex:1; font-weight:bold; } button.start:enabled { background:#15614f; } button.stop:enabled { background:#953c32; } button:disabled { opacity:.42; cursor:default; }

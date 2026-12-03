@@ -13,6 +13,7 @@ import re
 import shutil
 import sys
 import tempfile
+import uuid
 import os
 from pathlib import Path
 
@@ -82,6 +83,8 @@ def install_io(rt):
 
     g.jsonWriteFile, g.jsonReadFile = write, read
     g.pyExists = lambda p: (TMP / str(p).lstrip("/")).exists()
+    g.pyMkdir = lambda p: (TMP / str(p).lstrip("/")).mkdir(parents=True, exist_ok=True)
+    g.testUUID = lambda: str(uuid.uuid4())
     g.pyRemove = lambda p: (TMP / str(p).lstrip("/")).unlink(missing_ok=True)
 
 
@@ -190,7 +193,9 @@ function createVehiclePaint() return {} end
 function getSceneWaypointRadius() return 5 end
 scenetree = {findObject = function() return nil end}
 FS = {fileExists = function(_, p) return pyExists(p) end, removeFile = function(_, p) pyRemove(p) end,
+      directoryCreate = function(_, p) pyMkdir(p) end,
       findFiles = function() return {} end}
+Engine = {generateUUID = function() return testUUID() end}
 core_vehicles = {spawnNewVehicle = function(model, opt)
   SPAWNS[#SPAWNS + 1] = opt
   return makeVeh(2, model, opt.config, opt.vehicleName)
@@ -548,7 +553,8 @@ def test_manual_recording_waits_for_movement_and_rejects_failed_save():
     w.M.ui("stopRecording")
     cmd = list(w.player.cmds.values())[-2]
     path = re.search(r'"(.*?\.replay\.json)"', cmd).group(1)
-    w.M.onReplaySaved(path, 0, False)
+    save_id = int(re.search(r', (\d+)\)$', cmd).group(1))
+    w.M.onReplaySaved(path, 0, False, save_id)
     s = w.events("HotlapGhostState")[-1]
     assert not s.saving and not s.hasReplay and "Could not save" in s.msg
 
@@ -612,6 +618,150 @@ def test_nearby_start_finish_requires_full_loop_and_rolls_into_next_lap():
     w.speed *= 1.1
     w.drive_to(8 * math.pi + 0.15)
     assert w.st().ref.lapTime < res.time and w.st().ref.slot == 1
+
+
+def record_short_route(w, finish=1.6):
+    w.step()
+    w.M.ui("startRecording")
+    w.deliver()
+    w.drive_to(finish)
+    w.M.ui("stopRecording")
+    w.deliver()
+    w.step(3)
+
+
+def test_guest_loses_to_main_then_races_and_evolves_only_their_own_best():
+    w = World()
+    record_short_route(w)
+    original = w.st().ref
+    main_files = {p: p.read_bytes() for p in (TMP / original.replay).parent.iterdir() if p.is_file()}
+    w.M.ui("addDriver", "  Riley / 2  ")
+    new = w.events("HotlapGhostState")[-1]
+    guest = new.driverAdded
+    assert new.driver == "main" and new.drivers[2].name == "Riley / 2"
+    w.M.ui("addDriver", "riley / 2")
+    assert w.events("HotlapGhostState")[-1].driverError and len(new.drivers) == 2
+    w.M.ui("selectDriver", guest)
+    w.deliver()
+    state = w.events("HotlapGhostState")[-1]
+    assert state.rivalDriver == "main" and not state.ownReplay and w.st().ref.replay == original.replay
+    w.M.ui("deleteBest")  # a borrowed ghost belongs to Main
+    assert all(p.read_bytes() == data for p, data in main_files.items())
+
+    w.speed = V * .7
+    w.drive_to(2 * math.pi + 1.8)
+    result = w.events("HotlapGhostState")[-1].result
+    personal = w.st().ref
+    assert result.outcome == "loss" and result.rivalDriver == "main" and result.firstPersonal and result.save == "saved"
+    assert personal.driver == guest and personal.lapTime == result.time and personal.lapTime > original.lapTime
+    assert guest in personal.replay and (TMP / personal.replay).is_file()
+    assert any(personal.replay in cmd and ".load(" in cmd for cmd in w.log[2])
+    w.speed = V * .6
+    w.drive_to(4 * math.pi + 1.8)
+    assert w.st().ref.replay == personal.replay and w.st().ref.lapTime == personal.lapTime
+    w.speed = V * .9
+    w.drive_to(6 * math.pi + 1.8)
+    improved = w.st().ref
+    assert original.lapTime < improved.lapTime < personal.lapTime and improved.slot != personal.slot
+    assert all(p.read_bytes() == data for p, data in main_files.items())
+
+    w.M.onVehicleResetted(1)
+    assert w.st().driver == guest
+    w.M.ui("selectDriver", "main")
+    w.deliver()
+    assert w.st().ref.replay == original.replay and w.st().ref.lapTime == original.lapTime
+    assert not w.st().timer.active and not w.st().recOn and w.st().lastLap is None
+    w.speed = V * 1.4
+    w.drive_to(8 * math.pi + 1.8)
+    assert w.st().ref.driver == "main" and w.st().ref.lapTime < original.lapTime
+    w.M.ui("selectDriver", guest)
+    w = World(reset_files=False)
+    w.step(2)
+    assert w.st().driver == guest and w.st().ref.replay == improved.replay and w.st().ref.lapTime == improved.lapTime
+    w.M.ui("selectDriver", "main")
+    w.M.ui("clearGates")
+    w.M.ui("selectDriver", guest)
+    assert w.st().gates.finish and w.st().ref.replay == improved.replay
+    w.M.ui("deleteBest")
+    assert w.st().ref.driver == "main" and w.st().ref.lapTime < original.lapTime
+
+
+def test_guest_can_beat_main_on_the_first_circuit_lap_and_handoff_waits_for_save():
+    w = World()
+    run_laps(w, 1)
+    original = w.st().ref
+    w.M.ui("addDriver", "Alex")
+    guest = w.events("HotlapGhostState")[-1].driverAdded
+    w.M.ui("selectDriver", guest)
+    w.speed = V * 1.35
+    w.drive_to(6 * math.pi + .1)
+    assert w.st().recOn and w.st().ref.driver == "main"
+    deliver = w.deliver
+    w.deliver = lambda: None
+    w.drive_to(8 * math.pi + .01)
+    pending = w.st().ghostPending
+    assert pending and pending.result.outcome == "win" and pending.result.firstPersonal
+    w.M.onVehicleResetted(1)
+    w.M.ui("selectDriver", "main")
+    assert w.events("HotlapGhostState")[-1].nextDriver == "main" and w.st().driver == guest
+    w.deliver = deliver
+    w.deliver()
+    w.step(2)
+    assert w.st().driver == "main" and w.st().ref.lapTime == original.lapTime
+    w.M.onReplaySaved(pending.path, 30, True, pending.id)  # a duplicated late callback
+    assert w.st().ref.replay == original.replay
+    w.M.ui("selectDriver", guest)
+    assert w.st().ref.driver == guest and w.st().ref.lapTime < original.lapTime
+
+
+def test_driver_switch_cancels_partial_run_and_manual_routes_are_private():
+    w = World()
+    record_short_route(w)
+    original = w.st().ref.replay
+    original_course = (TMP / "settings/hotlap_ghost/testlevel.json").read_bytes()
+    w.M.ui("addDriver", "Sam")
+    guest = w.events("HotlapGhostState")[-1].driverAdded
+    w.M.ui("selectDriver", guest)
+    w.drive_to(2 * math.pi + .3)
+    assert w.st().timer.active
+    w.M.ui("selectDriver", "main")
+    assert not w.st().recOn and not w.st().timer.active and w.st().ref.replay == original
+    w.M.ui("selectDriver", guest)
+    w.M.ui("startRecording")
+    w.drive_to(w.theta + .6)
+    w.M.ui("stopRecording")
+    w.M.ui("selectDriver", "main")
+    assert w.events("HotlapGhostState")[-1].nextDriver == "main"
+    w.deliver()
+    w.step()
+    assert w.st().ref.replay == original and (TMP / "settings/hotlap_ghost/testlevel.json").read_bytes() == original_course
+    w.M.ui("selectDriver", guest)
+    private = w.st().ref.replay
+    assert guest in private and private != original and w.st().gates.finish
+    w.M.ui("clearGates")
+    assert not w.st().gates.sf
+    w.M.ui("selectDriver", "main")
+    assert w.st().ref.replay == original and w.st().gates.finish
+
+
+def test_guest_first_save_retries_after_failure_and_keeps_a_tie_with_main():
+    w = World()
+    run_laps(w, 1)
+    main_time = w.st().ref.lapTime
+    w.M.ui("addDriver", "Lin")
+    guest = w.events("HotlapGhostState")[-1].driverAdded
+    w.M.ui("selectDriver", guest)
+    writer = w.vm[1].globals().jsonWriteFile
+    w.vm[1].globals().jsonWriteFile = lambda *args: False
+    w.drive_to(8 * math.pi + .1)
+    state = w.events("HotlapGhostState")[-1]
+    assert state.result.save == "failed" and state.rivalDriver == "main" and not state.ownReplay
+    w.vm[1].globals().jsonWriteFile = writer
+    w.drive_to(10 * math.pi + .1)
+    state = w.events("HotlapGhostState")[-1]
+    assert state.result.outcome == "tie" and state.result.save == "saved" and state.rivalDriver == guest
+    w.M.ui("selectDriver", "main")
+    assert w.st().ref.lapTime == main_time
 
 
 def test_static_files():

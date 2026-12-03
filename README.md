@@ -68,6 +68,12 @@ Pedals: calibrate throttle, brake and **clutch** (press each fully), leave every
 5. In an exterior camera, click **−** in the ghost panel header to collapse it to a translucent circle. Click **+** to reopen it. Click **◐** for a transparent panel background. The HUD remembers both choices and hides the whole app in cockpit and hood views. Recording, timing and ghost playback continue in all views.
 6. Add **Hotlap Ghost** and **Clutch Coach** from the UI Apps editor. Clutch Coach shows one small correction after a shift.
 
+### Taking turns in the same car
+
+Open **Switch driver**, enter a name, and click **Add driver**. Click the person's name when they take the wheel. The panel shows who is driving and whose ghost is on the grid.
+
+**Main** owns your existing best runs. A new driver starts against Main's ghost for the same car and course. Their first valid finish saves their own rival, even if Main wins. From then on, only a faster valid finish replaces that driver's ghost. Resetting the car discards an unfinished attempt. Select **Main** after the reset to race Main's best again. Each driver can also record their own route.
+
 ## What the other mods change
 
 - **One bite point for all cars.** Open `clutch_viewer.pyw` on Windows, hold the pedal where you want to feel a light pull, and click **Use this bite for every car**. That preference applies to the current car and carries over to other manuals, including mod cars and sequential launch clutches. The gold mark shows your chosen bite and the blue band shows the full engagement range. At a saved 70% pressed, the clutch starts picking up load at 76.4%, gives a light pull at 70%, and locks at 44.4% as you lift.

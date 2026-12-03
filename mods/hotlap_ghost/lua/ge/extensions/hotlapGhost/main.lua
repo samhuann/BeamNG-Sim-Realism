@@ -311,6 +311,44 @@ local visual, visualGeneration, loadedRef, poseDoc, playingDoc = nil, 0, nil, ni
 local playStart, poseIndex, startOffset = nil, 1, nil
 local captureError, visualFallback, ghostFinishAt
 local PHYSICAL_NAME = 'hotlapGhost_rival'
+local mainDriver = {id = 'main', name = 'Main'}
+local drivers, driver, nextDriver = {mainDriver}, mainDriver, nil
+local rosterFile = ROOT .. 'drivers/roster.json'
+
+local function findDriver(id)
+  for _, entry in ipairs(drivers) do
+    if entry.id == id then return entry end
+  end
+end
+
+local function driverName(value)
+  if type(value) ~= 'string' or value:find('%c') then return end
+  local name = value:match('^%s*(.-)%s*$')
+  if name ~= '' and #name <= 96 then return name end
+end
+
+local function loadDrivers()
+  drivers, driver, nextDriver = {mainDriver}, mainDriver, nil
+  local d = jsonReadFile(rosterFile)
+  if type(d) ~= 'table' or type(d.drivers) ~= 'table' then return end
+  for _, entry in ipairs(d.drivers) do
+    if type(entry) == 'table' and type(entry.id) == 'string' and entry.id:match('^%x+$')
+       and #entry.id == 32 and driverName(entry.name) and not findDriver(entry.id) then
+      drivers[#drivers + 1] = {id = entry.id, name = driverName(entry.name)}
+    end
+  end
+  driver = findDriver(d.active) or mainDriver
+end
+
+local function saveDrivers(active)
+  FS:directoryCreate(ROOT .. 'drivers', true)
+  return jsonWriteFile(rosterFile, {v = 1, drivers = drivers, active = active.id}, true, nil, true)
+end
+
+local function driverRoot(owner)
+  owner = owner or driver
+  return owner == mainDriver and ROOT or ROOT .. 'drivers/' .. owner.id .. '/'
+end
 
 local function msg(txt, ttl) ui_message(txt, ttl or 4, 'hotlapGhost') end
 local function vcmd(vid, s)
@@ -323,11 +361,11 @@ local function pcmd(s) return vcmd(playerId, s) end
 local function gcmd(s) if ghostReady and not visual then return vcmd(ghostId, s) end end
 local function strength() return opts.mode == 'A' and opts.assist or opts.lock end
 
-local function levelFile() return ROOT .. level .. '.json' end
-local function refBase(course)
+local function levelFile(owner) return driverRoot(owner) .. level .. '.json' end
+local function refBase(course, owner)
   local tk = P.trackKey(course or gates)
   if not (level and tk and carKey) then return nil end
-  return ROOT .. level .. '/' .. tk .. '_' .. carKey
+  return driverRoot(owner) .. level .. '/' .. tk .. '_' .. carKey
 end
 
 local function replayPath(base, slot)
@@ -343,6 +381,10 @@ local function buildState(extra)
     taking = take ~= nil and not take.path, saving = take ~= nil and take.path ~= nil,
     pointToPoint = gates.finish ~= nil, recordingLap = recOn, player = playerId ~= nil,
     hasReplay = ref and ref.hasReplay or false,
+    drivers = drivers, driver = driver.id, nextDriver = nextDriver and nextDriver.id,
+    rivalDriver = ref and ref.hasReplay and ref.driver or nil,
+    ownReplay = ref and ref.hasReplay and ref.driver == driver.id or false,
+    savingBest = not not ghostPending,
   }
   for k, v in pairs(extra or {}) do s[k] = v end
   return s
@@ -375,17 +417,25 @@ local function routeChecks(trace)
   return checks
 end
 
-local function loadRef()
-  ref, cursor, delta, checkpoints = nil, 1, nil, {}
-  local base = refBase()
+local function readRef(owner)
+  local base = refBase(nil, owner)
   if not base then return end
   local d = jsonReadFile(base .. '.json')
   if type(d) == 'table' and tonumber(d.lapTime) and type(d.trace) == 'table' then
-    ref = {lapTime = d.lapTime, splits = d.splits or {}, sectorKey = d.sectorKey, trace = P.prepTrace(d.trace),
-           replay = replayPath(base, d.takeSlot), slot = d.takeSlot}
-    if gates.finish then checkpoints = routeChecks(ref.trace) end
-    ref.hasReplay = FS:fileExists(ref.replay) and true or false
+    local path = replayPath(base, d.takeSlot)
+    return {lapTime = tonumber(d.lapTime), splits = d.splits or {}, sectorKey = d.sectorKey, trace = P.prepTrace(d.trace),
+            replay = path, hasReplay = FS:fileExists(path) and true or false, slot = d.takeSlot, driver = owner.id}
   end
+end
+
+local function loadRef()
+  cursor, delta, checkpoints = 1, nil, {}
+  ref = readRef(driver)
+  if driver ~= mainDriver and not (ref and ref.hasReplay) then
+    local original = readRef(mainDriver)
+    if original and original.hasReplay then ref = original end
+  end
+  if ref and gates.finish then checkpoints = routeChecks(ref.trace) end
 end
 M.getRef = function() return ref end
 
@@ -601,11 +651,13 @@ end
 local function finishAttempt(res, x, y, z, keepFrom)
   if curTrace then P.traceAppend(curTrace, x, y, z, res.lapTime) end
   local best = ref and ref.hasReplay and ref.lapTime or nil
+  local ownBest = best and ref.driver == driver.id
   local diff = P.compareTime(res.lapTime, best)
   lastLap = res.lapTime
   sessionBest = min(sessionBest or lastLap, lastLap)
   local outcome = not diff and 'first' or diff < 0 and 'win' or diff > 0 and 'loss' or 'tie'
-  result = {outcome = outcome, time = lastLap, previous = best, margin = diff}
+  result = {outcome = outcome, time = lastLap, previous = best, margin = diff,
+            driver = driver.id, rivalDriver = best and ref.driver, firstPersonal = not ownBest}
   local label = outcome == 'first' and 'First benchmark' or outcome == 'win' and 'You beat your rival'
     or outcome == 'loss' and 'Rival beat your time' or 'Tied your rival'
   if diff and diff ~= 0 then label = string.format('%s by %.3f s', label, abs(diff)) end
@@ -613,19 +665,20 @@ local function finishAttempt(res, x, y, z, keepFrom)
   msg(label, 6)
   local cut = string.format('%s.recLap(%.9f', VEXT, lastLap)
   local base = refBase()
-  if recOn and curTrace and base and (not diff or diff < 0) and not ghostPending then
-    local slot = ref and ref.slot == 1 and 2 or 1
+  if recOn and curTrace and base and (not ownBest or diff < 0) and not ghostPending then
+    local slot = ownBest and ref.slot == 1 and 2 or 1
     local path = replayPath(base, slot)
     saveID = saveID + 1
     result.save = 'saving'
-    ghostPending = {id = saveID, path = path, base = base, slot = slot, time = lastLap, result = result,
+    ghostPending = {id = saveID, driver = driver.id, path = path, base = base, slot = slot, time = lastLap, result = result,
                     splits = res.splits, trace = curTrace, sectorKey = P.sectorKey(gates)}
     pendingSince = simTime
     pcmd(string.format('%s,%q,%d,%.9f)', cut, path, saveID, keepFrom or lastLap))
   elseif recOn then
     pcmd(string.format('%s,nil,nil,%.9f)', cut, keepFrom or lastLap))
   end
-  local ev = {lapTime = lastLap, valid = true, best = best, diff = diff, splits = res.splits}
+  local ev = {lapTime = lastLap, valid = true, best = best, diff = diff, splits = res.splits,
+              driver = driver.id, rivalDriver = result.rivalDriver}
   guihooks.trigger('HotlapGhostLap', ev)
   if diff then guihooks.trigger('RaceTimeComparison', {timeOut = 5000, time = diff}) end
   extensions.hook('onHotlapGhostLap', ev)
@@ -730,7 +783,7 @@ end
 
 -- Gates ------------------------------------------------------------------------------------------------------
 local function saveGates()
-  if level then jsonWriteFile(levelFile(), P.gatesToJson(gates), true) end
+  if level then jsonWriteFile(levelFile(), P.gatesToJson(gates), true, nil, true) end
 end
 
 local function onGatesChanged()
@@ -781,7 +834,7 @@ local function startTake()
   result = nil
   timer, curTrace, delta = P.newTimer(#gates.sectors), nil, nil
   ghostPark()
-  take = {sf = gate, trace = {}, started = simTime, sampled = 0}
+  take = {sf = gate, trace = {}, started = simTime, sampled = 0, driver = driver.id}
   P.traceAppend(take.trace, gate.x, gate.y, gate.z, 0)
   px, py, pz = gate.x, gate.y, gate.z
   pcmd(VEXT .. '.recArm(0)')
@@ -806,7 +859,9 @@ local function finishTake()
   local old = jsonReadFile(take.base .. '.json')
   take.slot = old and old.takeSlot == 1 and 2 or 1
   take.path, take.duration, take.saveTime = replayPath(take.base, take.slot), elapsed, simTime
-  pcmd(string.format('%s.recLap(%.6f, %q)', VEXT, elapsed, take.path))
+  saveID = saveID + 1
+  take.id = saveID
+  pcmd(string.format('%s.recLap(%.6f, %q, %d)', VEXT, elapsed, take.path, take.id))
   pcmd(VEXT .. '.recStop()')
   status = ''
 end
@@ -864,13 +919,55 @@ local function useLayout(id)
 end
 
 -- Level / vehicle lifecycle ------------------------------------------------------------------------------------
+local function loadDriverCourse()
+  gates = {sectors = {}}
+  if level then
+    FS:directoryCreate(driverRoot() .. level, true)
+    local course = jsonReadFile(levelFile())
+    if not course and driver ~= mainDriver then course = jsonReadFile(levelFile(mainDriver)) end
+    gates = P.gatesFromJson(course)
+  end
+  lastLap, sessionBest, px, status = nil, nil, nil, ''
+  onGatesChanged()
+end
+
 local function loadLevel()
   despawnGhost()
   level = getCurrentLevelIdentifier()
-  gates = {sectors = {}}
-  if level then gates = P.gatesFromJson(jsonReadFile(levelFile())) end
-  lastLap, sessionBest, px = nil, nil, nil
-  onGatesChanged()
+  loadDriverCourse()
+end
+
+local function selectDriver(entry)
+  if not entry then return end
+  nextDriver = nil
+  if entry == driver then publishState() return end
+  if ghostPending or (take and take.path) then
+    nextDriver = entry
+    publishState()
+    return
+  end
+  if not saveDrivers(entry) then publishState({driverError = 'Could not save the driver change.'}) return end
+  driver = entry
+  loadDriverCourse()
+end
+
+local function addDriver(value)
+  local name = driverName(value)
+  if not name then publishState({driverError = 'Enter a short driver name.'}) return end
+  for _, entry in ipairs(drivers) do
+    if entry.name:lower() == name:lower() then
+      publishState({driverError = 'That driver is already on the list.'})
+      return
+    end
+  end
+  local id = Engine.generateUUID():lower():gsub('[{}%-]', '')
+  drivers[#drivers + 1] = {id = id, name = name}
+  if not saveDrivers(driver) then
+    drivers[#drivers] = nil
+    publishState({driverError = 'Could not save the new driver.'})
+    return
+  end
+  publishState({driverAdded = id})
 end
 
 local function onPlayerChanged(veh)
@@ -892,6 +989,7 @@ local function onPlayerChanged(veh)
 end
 
 local function onUpdate(dtReal, dtSim)
+  if nextDriver and not ghostPending and not (take and take.path) then selectDriver(nextDriver) end
   simTime = simTime + (dtSim or 0)
   local veh = getPlayerVehicle(0)
   if not veh then px = nil return end
@@ -978,13 +1076,22 @@ end
 function M.resumeRace(s)
   local player = getPlayerVehicle(0)
   if not player or type(s) ~= 'table' or s.playerId ~= player:getID()
-     or s.level ~= getCurrentLevelIdentifier() or not s.timer or not s.gates then return false end
+     or s.level ~= getCurrentLevelIdentifier() or (s.driver or 'main') ~= driver.id or not s.timer or not s.gates then return false end
+  loadOpts()
   level, gates, timer, ref = s.level, s.gates, s.timer, s.ref
+  if ref and not ref.driver then ref.driver = 'main' end
   lastLap, sessionBest, lastSplits = s.lastLap, s.sessionBest, s.lastSplits
   simTime, px, py, pz, playerId, carKey = s.simTime, s.px, s.py, s.pz, s.playerId, s.carKey
   recOn, curTrace, traceT, cursor, delta = s.recOn, s.curTrace, s.traceT, s.cursor, s.delta
   ghostPending, pendingSince, saveID = s.ghostPending, s.pendingSince, s.saveID
   result, checkpoints, nextCheck, rollingStart, status, take = s.result, s.checkpoints, s.nextCheck, s.rollingStart, s.status, s.take
+  -- A live extension refresh can keep the same rival and the same in-progress playback.
+  if s.keepGhost then
+    ghostId, ghostReady, spawnClock, ghostState = s.ghostId, s.ghostReady, s.spawnClock, s.ghostState
+    visual, visualGeneration, loadedRef, poseDoc, playingDoc = s.visual, s.visualGeneration, s.loadedRef, s.poseDoc, s.playingDoc
+    playStart, poseIndex, startOffset = s.playStart, s.poseIndex, s.startOffset
+    captureError, visualFallback, ghostFinishAt = s.captureError, s.visualFallback, s.ghostFinishAt
+  end
   maintainGhost()
   publishState()
   return true
@@ -1030,7 +1137,7 @@ end
 
 -- Called from vehicle Lua ---------------------------------------------------------------------------------------
 function M.onReplaySaved(path, n, ok, id)
-  if take and take.path == path then
+  if take and take.path and take.path == path and take.id == id and (take.driver or 'main') == driver.id then
     local done = take
     take = nil
     local saved = ok == true and n >= 2 and jsonWriteFile(done.base .. '.json',
@@ -1052,16 +1159,21 @@ function M.onReplaySaved(path, n, ok, id)
     return
   end
   local done = ghostPending
-  if not done or done.id ~= id or done.path ~= path or done.base ~= refBase() then return end
+  if not done or done.id ~= id or done.path ~= path or done.base ~= refBase() or (done.driver or 'main') ~= driver.id then return end
   ghostPending = false
-  local saved = ok and n >= 2 and jsonWriteFile(done.base .. '.json',
+  local saved = ok and n >= 2
+  if saved and driver ~= mainDriver and not FS:fileExists(levelFile()) then
+    -- Keep this driver's course available even if Main later records a different route.
+    saved = jsonWriteFile(levelFile(), P.gatesToJson(gates), true, nil, true)
+  end
+  saved = saved and jsonWriteFile(done.base .. '.json',
     {v = 1, lapTime = done.time, splits = done.splits, sectorKey = done.sectorKey, trace = done.trace,
      car = carKey, level = level, takeSlot = done.slot, date = os.time()}, false, nil, true)
   done.result.save = saved and 'saved' or 'failed'
   if saved then
     loadRef()
     if ghostReady and not visual then gcmd(string.format('%s.load(%q)', VEXT, ref.replay)) end
-    msg(done.result.outcome == 'first' and 'Benchmark saved. Your next lap is timed automatically.'
+    msg((done.result.firstPersonal or done.result.outcome == 'first') and (driver.name .. '’s first rival saved. Race this run next.')
       or string.format('New rival saved! You won by %.3f s.', abs(done.result.margin)), 6)
   else
     msg('Replay save failed. Your previous rival is still available.', 6)
@@ -1101,6 +1213,12 @@ end
 function M.ui(cmd, arg)
   if cmd == 'state' then
     publishState()
+  elseif cmd == 'addDriver' then
+    addDriver(arg)
+    return
+  elseif cmd == 'selectDriver' then
+    selectDriver(findDriver(arg))
+    return
   elseif cmd == 'recordStatus' then
     msg(take and 'Recording a new route' or recOn and 'Recording this attempt automatically'
       or ref and ref.hasReplay and 'Cross START to race your saved best' or 'Record a route to set your first benchmark', 4)
@@ -1146,6 +1264,7 @@ function M.ui(cmd, arg)
     gcmd(string.format('%s.setStrength(%.3f)', VEXT, opts[key]))
     saveOpts()
   elseif cmd == 'deleteBest' then
+    if ghostPending or not ref or ref.driver ~= driver.id then return end
     stopRecorder()
     ghostPending, result, rollingStart = false, nil, nil
     timer, curTrace = P.newTimer(#gates.sectors), nil
@@ -1155,9 +1274,10 @@ function M.ui(cmd, arg)
       FS:removeFile(base .. '.replay.json')
       for slot = 1, 2 do FS:removeFile(replayPath(base, slot)) end
     end
-    ref = nil
     despawnGhost()
-    msg('Best lap and ghost deleted for this car and track.', 3)
+    loadRef()
+    maintainGhost()
+    msg(driver.name .. '’s best was deleted for this car and track.', 3)
   elseif cmd == 'layouts' then
     publishState({layouts = listLayouts()})
     return
@@ -1207,6 +1327,7 @@ M.onClientEndMission = function()
 end
 M.onExtensionLoaded = function()
   loadOpts()
+  loadDrivers()
   local stale = scenetree and scenetree.findObject and scenetree.findObject(GHOST_NAME) -- left over from a Lua reload
   if stale then stale:delete() end
   local physical = scenetree and scenetree.findObject and scenetree.findObject(PHYSICAL_NAME)
@@ -1224,7 +1345,7 @@ end
 M._state = function()
   return {timer = timer, gates = gates, ref = ref, ghostId = ghostId, ghostReady = ghostReady, recOn = recOn,
           delta = delta, simTime = simTime, ghostState = ghostState, playerId = playerId, carKey = carKey,
-          ghostPending = ghostPending, lastLap = lastLap}
+          ghostPending = ghostPending, lastLap = lastLap, driver = driver.id}
 end
 
 return M
