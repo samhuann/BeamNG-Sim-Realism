@@ -125,11 +125,11 @@
             //tie rods
             {"beamPrecompression":1.0, "beamType":"|NORMAL", "beamLongBound":1, "beamShortBound":1},
             {"beamSpring":10001000,"beamDamp":100,"beamDeform":101500,"beamStrength":125000},
-            ["fh6r","fh6l", {"vkTag":"steer_rack_F"}],
+            ["fh6r","fh6l"],
             {"beamSpring":18001000,"beamDamp":100},
             {"beamDeform":65000,"beamStrength":125000},
-            ["fh3r","fh6r", {"vkTag":"steer_link_FR", "beamPrecompression":"$=$toe_FR+$steer_center_F","beamPrecompressionTime":0.5}],
-            ["fh3l","fh6l", {"vkTag":"steer_link_FL", "beamPrecompression":"$=$toe_FR-$steer_center_F","beamPrecompressionTime":0.5}],
+            ["fh3r","fh6r", {"beamPrecompression":"$=$toe_FR+$steer_center_F","beamPrecompressionTime":0.5}],
+            ["fh3l","fh6l", {"beamPrecompression":"$=$toe_FR-$steer_center_F","beamPrecompressionTime":0.5}],
             //steering damper
             {"deformLimitExpansion":""},
             {"beamPrecompression":1.0, "beamType":"|BOUNDED", "beamLongBound":1.0, "beamShortBound":1.0},

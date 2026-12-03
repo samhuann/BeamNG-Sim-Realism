@@ -53,6 +53,7 @@
     "bx_licenseplate_R":"bx_licenseplate_R",
     "bx_lightbar":"",
     "bx_lip_F_popup":"bx_lip_F_popup",
+    "bx_load_seat_R":"",
     "bx_marker_FL_popup":"bx_marker_FL_popup",
     "bx_marker_FR_popup":"bx_marker_FR_popup",
     "bx_marker_RL":"bx_marker_RL",

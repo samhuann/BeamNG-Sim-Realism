@@ -6,18 +6,9 @@
 -- start (recArm) and end (recLap, with the exact interpolated lap time); recLap cuts the stream at that time so
 -- a saved lap runs exactly line-to-line, and only laps the engine side wants are written to disk.
 --
--- Ghost car, two modes:
---  A "AI driver": vanilla Script AI follower on the recorded path (front-position path, timing, flying start via
---    forceSpeed, AI-assist thruster push = externalForce). A watchdog restarts the follower at the right place and
---    time ("snap-back") when it leaves the path, spins, or bogs down.
---  B "Exact replay": the recorded driver inputs (throttle, brake, steering, clutch, handbrake) and gear are fed to
---    the ghost's own physics, and a PD pose lock (linear + yaw, applied every physics step through the thruster
---    cluster acceleration) holds the body on the recorded trajectory; a hard snap (cluster teleport that keeps the
---    car's state) fixes anything larger than snapDist / snapAngle.
---  Node-level playback was rejected: the only node setter is obj:setNodePosition (GAME/lua/vehicle/beamstate.lua:1517,
---  used to load a parked save) and no node-velocity setter is used anywhere in the game Lua, so it would be a
---  per-node teleport fighting the 2000 Hz physics (no real tyre, sound or smoke physics) at ~10 MB per minute.
---
+-- The solid rival follows the recorded inputs or uses Script AI. Both start in a separate
+-- grid slot and blend onto the recorded line. A collision releases replay correction.
+
 -- Game APIs used (BeamNG.drive 0.40.6, GAME = .../steamapps/common/BeamNG.drive):
 --   updateGFX hook runs after input + controller   GAME/lua/vehicle/main.lua:86-100
 --   obj:getPosition/getVelocity/getFrontPosition,  GAME/lua/vehicle/scriptai.lua:115, 282, 375-378, 646-647;
@@ -51,12 +42,8 @@ P.STRIDE = #P.FIELDS
 P.Q = {1e4, 1e3, 1e3, 1e3, 1e4, 1e4, 1e4, 1e4, 1e4, 1e4, 1e2, 1e2, 1e2, 1e3, 1e3, 1e3, 1e3, 1e3, 1}
 P.RATE = 40            -- Hz
 P.EPS = 0.002          -- s: script starts at t>0 so the follower never enters its "stay put" branch
-P.AI_LATENCY_FRAMES = 4 -- command + reset/teleport + 3 follower init frames (scriptai.lua:782, 364-367)
 P.SHIFT_LEAD = 0.12    -- s: command the recorded gear this much early (the gearbox needs time to engage)
-P.A_SNAP_DIST = 5      -- m lateral error before the AI driver is restarted on the line
-P.A_SNAP_COS = 0.5     -- heading error > 60 deg = spun
-P.A_SNAP_GAP = 3       -- s between AI restarts
-P.GAINS = {kp = 36, kd = 12, amax = 40, kr = 30, dr = 10, rmax = 25, snapDist = 3, snapCos = math.cos(math.rad(35))}
+P.GAINS = {kp = 36, kd = 12, amax = 40, kr = 30, dr = 10, rmax = 25, assistDist = 3, assistCos = math.cos(math.rad(35))}
 
 local S, Q = P.STRIDE, P.Q
 
@@ -195,14 +182,14 @@ function P.rotErr(d1x, d1y, d1z, u1x, u1y, u1z, d2x, d2y, d2z, u2x, u2y, u2z)
 end
 
 -- PD pose lock. tg/cur: {px,py,pz, vx,vy,vz, dx,dy,dz, ux,uy,uz, wyaw}. s = strength 0..1.
--- Returns linear accel (m/s^2), yaw accel about the current up axis (rad/s^2), position error, snap flag.
+-- Returns linear accel (m/s^2), yaw accel about the current up axis (rad/s^2), position error, outside assistance range.
 function P.control(tg, cur, s, g)
   g = g or P.GAINS
   local ex, ey, ez = tg.px - cur.px, tg.py - cur.py, tg.pz - cur.pz
   local perr = sqrt(ex * ex + ey * ey + ez * ez)
   local cosd = tg.dx * cur.dx + tg.dy * cur.dy + tg.dz * cur.dz
   local cosu = tg.ux * cur.ux + tg.uy * cur.uy + tg.uz * cur.uz
-  if perr > g.snapDist or cosd < g.snapCos or cosu < g.snapCos then return 0, 0, 0, 0, perr, true end
+  if perr > g.assistDist or cosd < g.assistCos or cosu < g.assistCos then return 0, 0, 0, 0, perr, true end
   local kp, kd = g.kp * s, g.kd * s
   local ax = kp * ex + kd * (tg.vx - cur.vx)
   local ay = kp * ey + kd * (tg.vy - cur.vy)
@@ -277,14 +264,16 @@ local function recordFrame(dt)
 end
 
 -- lap finished at lap time T (engine-side interpolated). path = save this lap as the new ghost.
-function M.recLap(T, path)
+function M.recLap(T, path, id, keepFrom)
   if not recording or not rbuf then return end
   local lap, rest = P.slice(rbuf, T, rawValid and raw or nil)
-  rbuf, rclock, rnext = rest, rclock - T, rnext - T
+  local cut = keepFrom or T
+  if cut < T then local ignored; ignored, rest = P.slice(rbuf, cut) end
+  rbuf, rclock, rnext = rest, rclock - cut, rnext - cut
   if path then
     local doc = {v = 1, stride = S, rate = P.RATE, fields = P.FIELDS, front = rfront, gearbox = rgearbox, lapTime = T, d = lap}
     local ok = P.count(lap) >= 2 and jsonWriteFile(path, doc, false) and true or false
-    obj:queueGameEngineLua(string.format('extensions.hotlapGhost_main.onReplaySaved(%q, %d, %s)', path, P.count(lap), tostring(ok)))
+    obj:queueGameEngineLua(string.format('extensions.hotlapGhost_main.onReplaySaved(%q, %d, %s, %s)', path, P.count(lap), tostring(ok), tostring(id)))
   end
   readMeta()
 end
@@ -293,12 +282,12 @@ end
 -- Ghost car
 ----------------------------------------------------------------------------------------------------------------
 local isGhost = false
-local rec, gbuf          -- loaded replay document and its sample array
+local loaded, rec, gbuf  -- next start can use a newly won replay while the previous rival finishes
 local state = 'idle'     -- idle | parked | playB | followA | doneA
 local mode, strength = 'B', 1
-local tp, hintP, hintI, cool, snapPending = 0, 1, 1, 0, false
-local lastDt, vmTime = 1 / 60, 0
-local followStart, lastSnapAt, slowTimer, snaps = 0, -1e9, 0, 0
+local tp, hintP, hintI, vmTime = 0, 1, 1, 0
+local gridRequest, contact = 0, false
+local offLineTime, lastRecovery = 0, -10
 local lastGearCmd, gearCmdAt = nil, -1e9
 local prev = {}
 local sP, sI, sG = {}, {}, {}
@@ -306,7 +295,7 @@ local tg, cur = {}, {}
 
 function M.initGhost()
   isGhost = true
-  ghostOnReset, ghostOnTp = true, true -- vehicle main.lua re-enables collision ghosting after resets/teleports
+  ghostOnReset, ghostOnTp = true, true
   obj:setGhostEnabled(true)
 end
 
@@ -316,8 +305,8 @@ function M.load(path)
     log('E', 'hotlapGhost', 'bad or missing ghost recording: ' .. tostring(path))
     return false
   end
-  rec, gbuf, hintP, hintI = d, d.d, 1, 1
-  rec.lapTime = tonumber(rec.lapTime) or gbuf[(P.count(gbuf) - 1) * S + 1]
+  d.lapTime = tonumber(d.lapTime) or d.d[(P.count(d.d) - 1) * S + 1]
+  loaded = d
   return true
 end
 
@@ -327,50 +316,73 @@ local function stopAI()
   if state == 'followA' or state == 'doneA' then ai.stopFollowing() end
 end
 
--- reset + place at the start line and wait (same placement code path as scriptai.lua:789-793)
-function M.park()
+-- Build a driving path for this start only. The saved recording stays in its original lane.
+-- Use distance so a standing start keeps its clearance even if the recorded car waited.
+function P.gridPath(buf, elapsed, offset)
+  local path = {}
+  for i = 1, #buf do path[i] = buf[i] end
+  local start, k = P.sampleAt(buf, elapsed)
+  local prevPos = vec3(start[2], start[3], start[4])
+  local distance = 0
+  for i = k, P.count(buf) do
+    local b = (i - 1) * S
+    local pos = vec3(buf[b+2], buf[b+3], buf[b+4])
+    if i > k then distance = distance + (pos - prevPos):length(); prevPos = pos end
+    if distance >= 50 then break end
+    local u = distance / 50
+    local weight = 1 - u*u*(3 - 2*u)
+    local vel = vec3(buf[b+11], buf[b+12], buf[b+13])
+    vel = vel - offset * (6*u*(1-u)*vel:length()/50)
+    pos = pos + offset * weight
+    path[b+2], path[b+3], path[b+4] = pos.x, pos.y, pos.z
+    path[b+11], path[b+12], path[b+13] = vel.x, vel.y, vel.z
+  end
+  return path
+end
+
+local function stage(elapsed, launch)
+  stopAI()
+  gridRequest = gridRequest + 1
+  state = 'parked'
+  rec = loaded
+  if not rec then return end
+  local s = P.sampleAt(rec.d, elapsed)
+  obj:queueGameEngineLua(string.format(
+    'extensions.hotlapGhost_main.placeRival(%d,%d,%s,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f)',
+    obj:getId(), gridRequest, tostring(launch), s[2],s[3],s[4],s[5],s[6],s[7],s[8],s[9],s[10],s[11],s[12],s[13]))
+end
+
+function M.park() stage(0, false) end
+
+function M.finish()
+  gridRequest = gridRequest + 1
   stopAI()
   state = 'parked'
-  if not gbuf then return end
-  local s = P.sampleAt(gbuf, 0, nil, sP)
-  local pos, dir, up = vec3(s[2], s[3], s[4]), vec3(s[5], s[6], s[7]), vec3(s[8], s[9], s[10])
-  local rot = quatFromDir(dir:cross(up):cross(up), up)
-  local id = obj:getId()
-  obj:requestReset(RESET_PHYSICS)
-  obj:queueGameEngineLua(string.format(
-    'local o = getObjectByID(%d); if o then o:resetBrokenFlexMesh(); o:autoplace(false); vehicleSetPositionRotation(%d, %.4f, %.4f, %.4f, %.6f, %.6f, %.6f, %.6f) end',
-    id, id, pos.x, pos.y, pos.z, rot.x, rot.y, rot.z, rot.w))
 end
 
-local function requestSnap(s)
-  obj:queueGameEngineLua(string.format(
-    'extensions.hotlapGhost_main.snapGhost(%d, %.4f, %.4f, %.4f, %.5f, %.5f, %.5f, %.5f, %.5f, %.5f, %.3f, %.3f, %.3f)',
-    obj:getId(), s[2], s[3], s[4], s[5], s[6], s[7], s[8], s[9], s[10], s[11], s[12], s[13]))
-end
-
-local function startFollowA(t0)
-  if t0 >= rec.lapTime - 1 then state = 'doneA' return end
-  local script = P.buildScript(gbuf, t0, rec.front)
-  if not script then return end
-  followStart, slowTimer, hintP = t0, 0, 1
-  ai.startFollowing({path = script}, nil, nil, 'alwaysReset', strength)
-  state = 'followA'
-end
-
--- start this lap's run; elapsed = time since the player's start/finish crossing when the engine side sent this
 function M.go(elapsed, m, s)
-  if not gbuf then return end
-  mode = (m == 'A') and 'A' or 'B'
+  if not loaded then return end
+  mode = m == 'A' and 'A' or 'B'
   M.setStrength(s)
-  elapsed = elapsed or 0
+  tp, hintP, hintI = max(0, elapsed or 0), 1, 1
+  contact, prev.valid, lastGearCmd = false, false, nil
+  offLineTime, lastRecovery = 0, vmTime
+  stage(tp, true)
+end
+
+function M.onGrid(request)
+  if request ~= gridRequest or not rec then return end
+  local s = P.sampleAt(rec.d, tp)
+  local offset = obj:getPosition() - vec3(s[2], s[3], s[4])
+  gbuf = P.gridPath(rec.d, tp, offset)
   if mode == 'A' then
-    startFollowA(elapsed + P.AI_LATENCY_FRAMES * lastDt)
+    local script = P.buildScript(gbuf, tp, rec.front)
+    if not script then return end
+    ai.startFollowing({path = script}, nil, 1, 'neverReset', strength)
+    state = 'followA'
   else
-    stopAI()
     local mc = controller and controller.mainController
     if mc and rec.gearbox and mc.gearboxBehavior ~= rec.gearbox and mc.setGearboxMode then mc.setGearboxMode(rec.gearbox) end
-    tp, hintP, hintI, cool, snapPending, lastGearCmd = elapsed, 1, 1, 0, true, nil
-    prev.valid = false
     state = 'playB'
   end
 end
@@ -390,7 +402,7 @@ end
 
 local function playB(dt)
   tp = tp + dt
-  if tp >= rec.lapTime then tp, hintP, hintI = tp - rec.lapTime, 1, 1 end -- closed lap: roll on into the next one
+  if tp >= rec.lapTime then M.finish(); return end
   -- inputs: input.lua applies them next frame, so read one frame ahead
   local si
   si, hintI = P.sampleAt(gbuf, tp + dt, hintI, sI)
@@ -407,13 +419,8 @@ local function playB(dt)
       lastGearCmd, gearCmdAt = g, vmTime
     end
   end
-  if strength <= 0 then return end -- pure open-loop input replay
-  if snapPending then
-    requestSnap((P.sampleAt(gbuf, tp + 2 * dt, hintP, sP))) -- the engine side applies it before the next physics frame
-    snapPending, cool, prev.valid = false, 2, false
-    return
-  end
-  if cool > 0 then cool = cool - 1; prev.valid = false return end
+  contact = obj:isCollidingWithObject()
+  if strength <= 0 then return end
   local s
   s, hintP = P.sampleAt(gbuf, tp, hintP, sP)
   toTarget(s, tg)
@@ -427,35 +434,23 @@ local function playB(dt)
   cur.wyaw = prev.valid and P.yawRate(prev.dx, prev.dy, prev.dz, prev.ux, prev.uy, prev.uz,
                                        cur.dx, cur.dy, cur.dz, cur.ux, cur.uy, cur.uz, dt) or tg.wyaw
   prev.dx, prev.dy, prev.dz, prev.ux, prev.uy, prev.uz, prev.valid = cur.dx, cur.dy, cur.dz, cur.ux, cur.uy, cur.uz, true
-  local lx, ly, lz, alpha, _, snap = P.control(tg, cur, strength)
-  if snap then
-    snaps = snaps + 1
-    requestSnap((P.sampleAt(gbuf, tp + 2 * dt, nil, sG)))
-    cool, prev.valid = 2, false
+  local lx, ly, lz, alpha, _, outside = P.control(tg, cur, strength)
+  if outside then
+    offLineTime = offLineTime + dt
+    if offLineTime >= 0.4 and vmTime - lastRecovery > 1.0 then
+      local at = P.sampleAt(gbuf, tp + dt, hintP, sG)
+      obj:queueGameEngineLua(string.format(
+        'extensions.hotlapGhost_main.recoverRival(%d,%.4f,%.4f,%.4f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.3f,%.3f,%.3f)',
+        obj:getId(), at[2],at[3],at[4],at[5],at[6],at[7],at[8],at[9],at[10],at[11],at[12],at[13]))
+      offLineTime, lastRecovery, prev.valid = 0, vmTime, false
+    end
     return
   end
-  thrusters.applyAccel(vec3(lx, ly, lz), dt, nil, vec3(cur.ux * alpha, cur.uy * alpha, cur.uz * alpha))
-end
-
-local function watchA(dt)
-  local st = ai.scriptState()
-  if not st or st.status ~= 'following' then state = 'doneA' return end
-  local lapT = followStart + (st.time or 0)
-  local s
-  s, hintP = P.sampleAt(gbuf, lapT, hintP, sP)
-  local d, v = obj:getDirectionVector(), obj:getVelocity()
-  local cosd = d.x * s[5] + d.y * s[6] + d.z * s[7]
-  local vrec = sqrt(s[11] * s[11] + s[12] * s[12] + s[13] * s[13])
-  local vcur = sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
-  if vrec > 8 and vcur < 0.4 * vrec then slowTimer = slowTimer + dt else slowTimer = 0 end
-  if (abs(st.posError or 0) > P.A_SNAP_DIST or cosd < P.A_SNAP_COS or slowTimer > 1) and vmTime - lastSnapAt > P.A_SNAP_GAP then
-    lastSnapAt, snaps = vmTime, snaps + 1
-    startFollowA(lapT + P.AI_LATENCY_FRAMES * dt) -- snap-back: reset onto the recorded line at the right time
-  end
+  offLineTime = 0
+  if not contact then thrusters.applyAccel(vec3(lx, ly, lz), dt, nil, vec3(cur.ux * alpha, cur.uy * alpha, cur.uz * alpha)) end
 end
 
 local function updateGFX(dt)
-  if dt > 0 then lastDt = dt end
   vmTime = vmTime + dt
   if recording then recordFrame(dt) end
   if not isGhost then return end
@@ -466,12 +461,13 @@ local function updateGFX(dt)
   elseif state == 'playB' then
     playB(dt)
   elseif state == 'followA' then
-    watchA(dt)
+    local st = ai.scriptState()
+    if not st or st.status ~= 'following' then M.finish() end
   end
 end
 
 M.updateGFX = updateGFX
-M.getStatus = function() return {state = state, mode = mode, tp = tp, snaps = snaps, recording = recording,
+M.getStatus = function() return {state = state, mode = mode, tp = tp, contact = contact, recording = recording,
                                  samples = P.count(rbuf), strength = strength} end
 
 return M

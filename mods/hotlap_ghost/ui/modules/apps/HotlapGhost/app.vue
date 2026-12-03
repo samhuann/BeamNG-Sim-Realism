@@ -1,164 +1,169 @@
 <template>
-  <div class="bngApp hlg">
-    <div class="top">
-      <div class="lap" :class="{ invalid: tick.t != null && tick.valid === false }">{{ fmt(tick.t) }}</div>
-      <div class="delta" :class="deltaClass">{{ fmtDelta(tick.d) }}</div>
-    </div>
-    <div class="times">
-      <span>Last <b>{{ fmt(st.last) }}</b></span>
-      <span>Best <b>{{ fmt(st.best) }}</b></span>
-      <span>Session <b>{{ fmt(st.sessionBest) }}</b></span>
-    </div>
-    <div v-if="st.splits && st.splits.length" class="splits">
-      <div v-for="s in st.splits" :key="s.i" class="split">
-        <span>S{{ s.i }}</span><span>{{ fmt(s.split) }}</span>
-        <span :class="cls(s.diff)">{{ fmtDelta(s.diff) }}</span>
-        <span :class="cls(s.sectorDiff)">{{ fmtDelta(s.sectorDiff) }}</span>
+  <div class="hlg-hud" :class="{ 'hlg-quiet': cameraHidden || minimized, 'hlg-transparent': transparent }">
+    <button v-show="!cameraHidden && minimized" type="button" class="hlg-restore"
+      title="Expand ghost racing" aria-label="Expand ghost racing" aria-expanded="false"
+      @click="setMinimized(false)">+</button>
+    <section v-show="!cameraHidden && !minimized" class="bngApp hlg" aria-label="Ghost racing">
+      <header>
+        <span>Ghost racing</span><strong>{{ clock }}</strong>
+        <button type="button" class="hlg-opacity" title="Transparent panel background"
+          aria-label="Transparent panel background" :aria-pressed="transparent" @click="toggleTransparency">◐</button>
+        <button type="button" class="hlg-minimize" title="Minimize ghost racing"
+          aria-label="Minimize ghost racing" aria-expanded="true" @click="setMinimized(true)">−</button>
+      </header>
+      <h3 :class="{ live: st.taking }">{{ heading }}</h3>
+      <p aria-live="polite">{{ instruction }}</p>
+      <div v-if="st.result && !busy" class="result" role="status" :class="{ ahead: st.result.outcome === 'win', behind: st.result.outcome === 'loss' }">
+        <strong>{{ verdict }}</strong>
+        <span v-if="st.result.save === 'saved'">This drive is your new rival.</span>
+        <span v-else-if="st.result.save === 'saving'">Saving the new rival…</span>
+        <span v-else-if="st.result.save === 'failed'">Save failed. The previous rival is still available.</span>
+        <small>You {{ fmt(st.result.time) }}<template v-if="st.result.previous != null"> · Rival {{ fmt(st.result.previous) }}</template></small>
       </div>
-    </div>
-    <div class="status">{{ statusText }}</div>
-
-    <div class="btns">
-      <button @click="cmd('setSF')">Set start/finish</button>
-      <button :disabled="!st.sf" @click="cmd('addSector')">Add sector</button>
-      <button @click="cmd('clearGates')">Clear gates</button>
-    </div>
-    <div class="btns">
-      <button :class="{ on: o.ghost }" @click="cmd('ghost')">Ghost</button>
-      <button :class="{ on: o.record }" @click="cmd('record')">Record</button>
-      <button :class="{ on: o.evolve }" :disabled="!o.record" @click="cmd('evolve')">Evolve</button>
-      <button @click="cmd('mode')">{{ o.mode === 'A' ? 'Mode: AI driver' : 'Mode: Exact replay' }}</button>
-    </div>
-    <div class="slider">
-      <span>{{ o.mode === 'A' ? 'AI assist' : 'Pose lock' }}</span>
-      <input type="range" min="0" max="1" step="0.05" :value="strength" @change="cmd('strength', Number($event.target.value))" />
-      <span class="num">{{ Number(strength).toFixed(2) }}</span>
-    </div>
-    <div class="btns">
-      <select v-model="layout" @focus="loadLayouts">
-        <option value="">Map layouts...</option>
-        <option v-for="l in layouts" :key="l.id" :value="l.id">{{ l.name }}</option>
-      </select>
-      <button :disabled="!layout" @click="cmd('useLayout', layout)">Use</button>
-      <button :class="{ warn: confirmDelete }" :disabled="st.best == null" @click="deleteBest">{{ confirmDelete ? 'Confirm?' : 'Delete best' }}</button>
-    </div>
+      <div class="actions">
+        <button class="start" :disabled="!st.player || busy" @click="cmd('startRecording')">{{ st.hasReplay ? 'Record new route' : 'Start recording' }}</button>
+        <button class="stop" :disabled="!st.taking" @click="cmd('stopRecording')">Stop &amp; save</button>
+      </div>
+      <div v-if="st.hasReplay || st.last != null" class="times">
+        <span v-if="st.hasReplay">Best <b>{{ fmt(st.best) }}</b></span>
+        <span v-if="st.last != null">Last <b>{{ fmt(st.last) }}</b></span>
+        <span v-if="st.running && !busy && tick.d != null" :class="tick.d > 0 ? 'behind' : 'ahead'">{{ diff(tick.d) }}</span>
+      </div>
+      <details v-if="!busy">
+        <summary>Race settings &amp; circuit timing</summary>
+        <label><input type="checkbox" :checked="o.ghost" @change="cmd('ghost')" /> Show my replay car</label>
+        <label>Replay car <select :value="o.mode" @change="cmd('mode', $event.target.value)"><option value="B">Live physics · my inputs</option><option value="A">Live physics · AI driver</option><option value="V">Recorded model</option></select></label>
+        <label v-if="o.mode !== 'V'">{{ o.mode === 'A' ? 'AI assist' : 'Replay correction' }} <input type="range" min="0" max="1" step="0.05" :value="o.mode === 'A' ? o.assist : o.lock" @change="cmd('strength', Number($event.target.value))" /></label>
+        <h4>Circuit timing</h4>
+        <p>Set a lap line or load a circuit. Cross the line each lap to compare times.</p>
+        <div class="tools"><button @click="cmd('setSF')">Set lap line here</button><button :disabled="!st.sf || st.pointToPoint" @click="cmd('addSector')">Add sector</button></div>
+        <div class="tools"><select v-model="layout" @focus="cmd('layouts')"><option value="">Choose circuit</option><option v-for="l in layouts" :key="l.id" :value="l.id">{{ l.name }}</option></select><button :disabled="!layout" @click="cmd('useLayout', layout)">Load circuit</button></div>
+        <div v-for="s in st.splits" :key="s.i">Sector {{ s.i }} · {{ fmt(s.split) }} {{ diff(s.diff) }}</div>
+        <div class="tools"><button :disabled="!st.sf" @click="confirmAction('clearGates')">{{ pending === 'clearGates' ? 'Confirm clear' : 'Clear course lines' }}</button><button :disabled="!st.hasReplay" @click="confirmAction('deleteBest')">{{ pending === 'deleteBest' ? 'Confirm delete' : 'Delete saved ghost' }}</button></div>
+      </details>
+    </section>
   </div>
 </template>
-
 <script setup>
-import { ref, computed, onMounted } from "vue"
+import { ref, computed, onMounted, onUnmounted } from "vue"
 import { useBridge } from "@/bridge"
 import { useEvents } from "@/services/events"
-
 const { api } = useBridge()
 const events = useEvents()
+const st = ref({ opts: {} }), tick = ref({}), layout = ref(""), layouts = ref([]), pending = ref("")
+const minimizedKey = "hotlapGhost.hud.minimized"
+const transparentKey = "hotlapGhost.hud.transparent"
+function readFlag(key) {
+  try { return localStorage.getItem(key) === "1" } catch { return false }
+}
+const minimized = ref(readFlag(minimizedKey))
+const transparent = ref(readFlag(transparentKey))
+const camera = ref(null)
+// A mod can add arbitrary onboard camera names, including several cockpit seats.
+// Only positively identified exterior views should draw the racing HUD.
+const exteriorViews = /^(?:(?:orbit|pacenoteOrbit|chase|droneChase|external|free|smoothFree|scriptedFree|path|observer|topDown|crash|cinematic|steadycam|handheld)(?:$|[ ._-])|onboard[._ -](?:bumper|roof|wheel|wing)(?:$|[ ._0-9-]))/i
+const cameraHidden = computed(() => !exteriorViews.test(camera.value || ""))
 
-const st = ref({ opts: {} })
-const tick = ref({})
-const layouts = ref([])
-const layout = ref("")
-const confirmDelete = ref(false)
+function setMinimized(value) {
+  minimized.value = value
+  try { localStorage.setItem(minimizedKey, value ? "1" : "0") } catch {}
+}
+function toggleTransparency() {
+  transparent.value = !transparent.value
+  try { localStorage.setItem(transparentKey, transparent.value ? "1" : "0") } catch {}
+}
 
+let confirmTimer
 const o = computed(() => st.value.opts || {})
-const strength = computed(() => (o.value.mode === "A" ? o.value.assist : o.value.lock) ?? 0.5)
-const deltaClass = computed(() => cls(tick.value.d))
-const statusText = computed(() => {
+const busy = computed(() => st.value.taking || st.value.saving)
+const racing = computed(() => st.value.running && st.value.valid && st.value.hasReplay)
+const verdict = computed(() => {
+  const r = st.value.result
+  if (!r || r.outcome === 'first') return "First benchmark"
+  if (r.outcome === 'tie') return "You tied your rival"
+  const margin = Math.abs(r.margin).toFixed(3) + " s"
+  return r.outcome === 'win' ? "You won by " + margin : "Rival won by " + margin
+})
+const heading = computed(() => {
   const s = st.value
-  if (!s.level) return "Load a map to start."
-  if (!s.sf) return "Drive to the start/finish and press Set start/finish (or pick a map layout)."
-  const parts = [`${s.sectors} sector${s.sectors === 1 ? "" : "s"}`]
-  if (s.layout) parts.push(s.layout)
-  parts.push(`ghost: ${s.ghost}`)
-  if (s.msg) parts.push(s.msg)
-  return parts.join(" | ")
+  if (s.saving) return "Saving your ghost…"
+  if (s.taking) return "● Recording your drive"
+  if (!s.player) return "Waiting for a vehicle"
+  if (s.running && !s.valid) return "Attempt canceled"
+  if (racing.value) return o.value.ghost ? "Racing your best time" : "Timing your run"
+  if (s.hasReplay && s.last != null && !s.running) return "Run finished"
+  if (s.hasReplay) return "Rival ready"
+  if (s.recordingLap && s.valid) return "Recording a circuit lap"
+  return "Ready to record"
 })
-
-function arg(v) { return typeof v === "number" ? String(v) : JSON.stringify(String(v)) }
-function cmd(name, value) {
-  const a = value === undefined ? "" : ", " + arg(value)
-  api.engineLua(`extensions.hotlapGhost_main.ui(${arg(name)}${a})`)
-}
-function loadLayouts() { cmd("layouts") }
-function deleteBest() {
-  if (!confirmDelete.value) {
-    confirmDelete.value = true
-    setTimeout(() => (confirmDelete.value = false), 3000)
-    return
-  }
-  confirmDelete.value = false
-  cmd("deleteBest")
-}
+const instruction = computed(() => {
+  const s = st.value
+  if (s.saving) return "Writing the route and your driving inputs."
+  if (s.taking) return s.msg || "Drive your route. Press Stop & save where you want it to finish."
+  if (!s.player) return "Spawn a car in Freeroam to record a drive."
+  if (s.running && !s.valid) return (s.reason || "Run interrupted") + ". Cross START again for a fresh attempt."
+  if (s.msg && /canceled|could not|timed out/i.test(s.msg)) return s.msg
+  if (racing.value) return s.pointToPoint ? "Follow your recorded route through yellow FINISH. Your attempt is being timed automatically." : "Follow the circuit and cross the lap line to compare times."
+  if (s.hasReplay) return o.value.ghost ? "Cross blue START in the arrow’s direction. Faster runs automatically become your rival." : "Cross START to race the clock. Faster runs still update your best."
+  if (s.recordingLap && s.valid) return "Cross the lap line to save a complete lap, or start a new recording here."
+  return "Press Start recording where you want the race to begin."
+})
 function fmt(t) {
-  if (t == null || !isFinite(t)) return "-:--.---"
-  const ms = Math.round(Math.abs(t) * 1000)
-  const m = Math.floor(ms / 60000)
-  const s = ((ms % 60000) / 1000).toFixed(3).padStart(6, "0")
-  return `${t < 0 ? "-" : ""}${m}:${s}`
+  if (t == null || !Number.isFinite(t)) return "0:00.000"
+  const ms = Math.round(Math.abs(t)*1000)
+  return Math.floor(ms/60000) + ":" + ((ms%60000)/1000).toFixed(3).padStart(6,"0")
 }
-function fmtDelta(d) {
-  if (d == null || !isFinite(d)) return ""
-  return (d >= 0 ? "+" : "-") + Math.abs(d).toFixed(3)
+function diff(t) { return t == null ? "" : (t >= 0 ? "+" : "−") + Math.abs(t).toFixed(3) + " s" }
+const clock = computed(() => fmt(st.value.taking || st.value.running && st.value.valid ? tick.value.t : st.value.last))
+function cmd(name, value) {
+  const arg = value === undefined ? "" : ", " + JSON.stringify(value)
+  api.engineLua("extensions.hotlapGhost_main.ui(" + JSON.stringify(name) + arg + ")")
 }
-function cls(d) {
-  if (d == null || !isFinite(d)) return ""
-  return d > 0 ? "slower" : "faster"
+function confirmAction(name) {
+  clearTimeout(confirmTimer)
+  if (pending.value === name) { pending.value = ""; cmd(name); return }
+  pending.value = name
+  confirmTimer = setTimeout(() => { pending.value = "" }, 3000)
 }
-
-events.on("HotlapGhostState", (s) => {
-  st.value = s || { opts: {} }
-  if (s && s.layouts) layouts.value = s.layouts
+events.on("HotlapGhostState", s => {
+  if (!s) return
+  if (s.taking !== st.value.taking || !s.running && !s.taking) tick.value = {}
+  st.value = s
+  if (s.layouts) layouts.value = s.layouts
 })
-events.on("HotlapGhostTick", (t) => { tick.value = t || {} })
-
-onMounted(() => cmd("state"))
+events.on("HotlapGhostTick", t => { tick.value = t || {} })
+events.on("onCameraNameChanged", data => {
+  if (typeof data?.name === "string") camera.value = data.name
+})
+events.on("CameraConfigChanged", data => {
+  if (Array.isArray(data?.cameraConfig)) camera.value = data.focusedFreeCameraName || data.focusedCamName || ""
+})
+onMounted(() => {
+  api.engineLua('core_camera.getActiveCamName(0) or ""', name => {
+    if (camera.value === null) camera.value = name || ""
+  })
+  cmd("state")
+})
+onUnmounted(() => clearTimeout(confirmTimer))
 </script>
-
-<style scoped lang="scss">
-.hlg {
-  width: 100%;
-  height: 100%;
-  padding: 6px 8px;
-  box-sizing: border-box;
-  overflow: auto;
-  background: rgba(0, 0, 0, 0.6);
-  color: #fff;
-  font-size: 0.85em;
-}
-.top {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  font-family: monospace;
-}
-.lap { font-size: 2em; }
-.lap.invalid { color: #aaa; text-decoration: line-through; }
-.delta { font-size: 1.6em; }
-.times {
-  display: flex;
-  justify-content: space-between;
-  font-family: monospace;
-  margin: 2px 0 4px;
-}
-.splits { font-family: monospace; margin-bottom: 4px; }
-.split { display: grid; grid-template-columns: 2.5em 1fr 1fr 1fr; }
-.faster { color: #4cd964; }
-.slower { color: #ff5a4f; }
-.status { min-height: 2.4em; opacity: 0.85; margin-bottom: 4px; }
-.btns { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
-button, select {
-  flex: 1 1 auto;
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 3px;
-  padding: 3px 6px;
-  cursor: pointer;
-}
-select option { color: #000; }
-button:disabled { opacity: 0.4; cursor: default; }
-button.on { background: rgba(255, 102, 0, 0.75); }
-button.warn { background: rgba(200, 30, 30, 0.85); }
-.slider { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
-.slider input { flex: 1; }
-.num { font-family: monospace; width: 3em; text-align: right; }
+<style scoped>
+.hlg-hud { width:100%; height:100%; pointer-events:none; }
+:global(.ui-app-host.ui-app-host--interactive:has(.hlg-quiet)) { pointer-events:none; }
+.hlg { width:100%; height:100%; padding:9px 11px; box-sizing:border-box; overflow:auto; background:rgba(17,21,26,.88); color:white; font:13px/1.3 Arial,sans-serif; }
+.hlg,.hlg-restore { pointer-events:auto; }
+.hlg-minimize,.hlg-opacity,.hlg-restore { display:grid; place-items:center; box-sizing:border-box; width:24px; height:24px; padding:0; line-height:1; cursor:pointer; }
+.hlg-minimize,.hlg-opacity { flex:none; color:#dce5eb; background:transparent; border:1px solid #85939c; border-radius:50%; font-size:17px; }
+.hlg-transparent .hlg { background:transparent; text-shadow:0 1px 3px #111; }
+.hlg-transparent .hlg-restore { background:transparent; }
+.hlg-opacity[aria-pressed="true"] { color:#8de8be; border-color:currentColor; }
+.hlg-restore { border:1px solid rgba(255,255,255,.47); border-radius:50%; background:rgba(17,21,26,.18); color:rgba(255,255,255,.8); font:15px/1 Arial,sans-serif; }
+.hlg-restore:hover,.hlg-restore:focus-visible,.hlg-minimize:focus-visible { color:white; background:rgba(17,21,26,.8); outline:1px solid white; }
+header,.times,.actions,.tools { display:flex; align-items:center; justify-content:space-between; gap:7px; }
+header { color:#cbd5df; } header strong,.times b { font-variant-numeric:tabular-nums; } header strong { margin-left:auto; font-size:17px; color:white; }
+h3 { font-size:17px; margin:6px 0 2px; } h3.live,.behind { color:#ff9b89; } .ahead { color:#89e7bb; }
+p { margin:2px 0 8px; } button,select { color:white; background:#313b46; border:1px solid #667481; border-radius:3px; padding:5px 7px; cursor:pointer; }
+.actions button { flex:1; font-weight:bold; } button.start:enabled { background:#15614f; } button.stop:enabled { background:#953c32; } button:disabled { opacity:.42; cursor:default; }
+.result { display:grid; gap:2px; margin:5px 0 8px; } .result strong { font-size:16px; } .result small { color:#d6dfe5; }
+.times { margin-top:5px; justify-content:flex-start; } details { margin-top:7px; } summary { cursor:pointer; color:#d6dfe5; }
+label,.tools { margin:6px 0; display:flex; align-items:center; gap:5px; } .tools { justify-content:flex-start; } select { max-width:72%; } h4 { margin:9px 0 2px; }
 </style>

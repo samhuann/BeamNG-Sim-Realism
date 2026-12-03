@@ -105,6 +105,108 @@ def profiles(g):
     return sorted(k for k in g.M.PROFILES.keys())
 
 
+PREFERENCE = """
+  setup = {calibrationId="saved", pedalMidpoint=0.5, releaseAtFirstGrip=0.196, releaseAtFullGrip=0.516, directPedal=true}
+  jsonReadFile = function() return setup end
+  playerInfo.anyPlayerSeated = true
+  reports = {}
+  jsonWriteFile = function(path, report, pretty, precision, atomic)
+    assert(path == "temp/clutch_viewer_ack.json" and not atomic)
+    reports[#reports+1] = report
+    return true
+  end
+"""
+
+
+def test_car_profiles_keep_their_own_bite_and_delay_after_saving_a_preference():
+    for model, profile, first, width, delay in [
+        ("BMW_E36", "e36", .5, .2, 6), ("sunburst2", "focus_st", .74, .12, None),
+        ("MatE30", "e30", .5, .2, None), ("another_mod", "default", .196, .32, None),
+    ]:
+        rt, g, loaded = load(model, pre=PREFERENCE)
+        cfg = g.M.cfg
+        assert loaded is not False and g.M.clutchProfile == profile
+        assert near(cfg.biteStart, first) and near(cfg.biteWidth, width) and cfg.cdvRate == delay
+        assert near(g.M.pedalToRatio(.74, cfg)**2, .104 if profile == "default" else 0)
+        rt.execute('setup.pedalMidpoint = .72; setup.releaseAtFirstGrip = .3; setup.releaseAtFullGrip = .62; setup.calibrationId = "new"')
+        rt.eval("frame(1, 0.6)")
+        assert near(g.M.physicalPedal(.72), .5 if profile == "default" else .72)
+        assert near(cfg.biteStart, .3 if profile == "default" else first) and cfg.cdvRate == delay
+        report = g.reports[2]
+        assert report.profile == profile and report.personal == (profile == "default")
+        assert near(g.M.pedalToRatio(report.firstGripPedal, cfg), 0)
+        assert near(g.M.pedalToRatio(report.fullGripPedal, cfg), 1)
+        assert g.frame(1., DT) == 0 and near(g.frame(0., DT), delay * DT if delay else 1)
+        assert len(g.reports) == 2
+
+
+def test_r34_clutch_follows_the_fitted_transmission_and_has_free_travel():
+    for part, profile in [("6M", "skyline_r34_gtr"), ("6M_race", "race"), ("6M_sq", "race"), ("5M", "default")]:
+        pre = PREFERENCE + f'v.data.activeParts = {{}}; v.config = {{parts={{transmission="estr34_transmission_{part}"}}}}'
+        rt, g, _ = load("estr34", gearbox="sequentialGearbox" if part == "6M_sq" else "manualGearbox", pre=pre)
+        assert g.M.clutchProfile == profile and g.reports[1].personal == (profile == "default")
+        if profile == "skyline_r34_gtr":
+            for pedal, capacity in [(1, 0), (.60, 0), (.55, .15625), (.50, .5), (.45, .84375), (.40, 1), (0, 1)]:
+                assert near(g.frame(pedal, DT) ** 2, capacity), pedal
+            assert near(g.reports[1].firstGripPedal, .6) and near(g.reports[1].fullGripPedal, .4)
+
+
+def test_realcar_clutch_follows_the_fitted_gearbox_or_saved_build():
+    import json
+    expected = {
+        "realcar_gr86": "gr86", "realcar_mx5_nd2": "miata_nd", "realcar_s2000_ap1": "s2000",
+        "realcar_s650_gt": "mustang_s650", "realcar_986_boxster_s": "boxster_986",
+        "realcar_fe1_civic_si": "civic_si_fe1", "realcar_fl5_type_r": "type_r_fl5",
+        "realcar_focus_st": "focus_st", "realcar_fiesta_st": "fiesta_st",
+        "realcar_challenger_rt": "default", "realcar_challenger_392": "default",
+    }
+    for pc in (HERE / "realcar_configs/vehicles").glob("*/realcar_*.pc"):
+        profile = expected.pop(pc.stem)
+        model = pc.parent.name
+        pre = f'v.config = {{partConfigFilename="/vehicles/{model}/{pc.name}"}}'
+        rt, g, _ = load(model, pre=PREFERENCE + pre)
+        assert g.M.clutchProfile == profile, pc.name
+        if profile == "default":
+            assert g.reports[1].personal and near(g.M.cfg.biteStart, .196)
+            continue
+        parts = json.loads(pc.read_text())["parts"]
+        transmission = next(value for value in parts.values() if value.startswith("realcar_") and
+                            ("transmission" in value or "transaxle" in value))
+        for source in ("v.data.activeParts", "v.config.parts"):
+            # Changing the fitted gearbox takes priority even when the car still has another build's filename.
+            rt, g, _ = load(model, pre=PREFERENCE + 'v.config = {partConfigFilename="realcar_s650_gt.pc"}; '
+                            + f'{source} = {{drivetrain="{transmission}"}}')
+            assert g.M.clutchProfile == profile
+            curve = g.M.PROFILES[profile]
+            assert g.M.cfg.biteStart == curve.biteStart and g.M.cfg.cdvRate == curve.cdvRate
+    assert not expected
+
+
+def test_viewer_report_recovers_from_a_write_error_and_switching_back_to_the_car():
+    rt, g, _ = load("BMW_E36", pre=PREFERENCE + """
+      local write = jsonWriteFile
+      jsonWriteFile = function(...) jsonWriteFile = write; error("write unavailable") end
+    """)
+    assert len(g.reports) == 0
+    assert g.frame(1., DT) == 0 and len(g.reports) == 1
+    assert near(g.frame(0., DT), 6 * DT)
+    rt.execute("playerInfo.anyPlayerSeated=false; M.onPlayersChanged(false); frame(1, 1)")
+    rt.execute("playerInfo.anyPlayerSeated=true; M.onPlayersChanged(true); frame(1, 0.1)")
+    assert len(g.reports) == 2 and g.reports[2].profile == "e36"
+    rt, g, _ = load("unlisted", pre=PREFERENCE + "setup = {}")
+    assert not g.reports[1].personal and near(g.reports[1].firstGripPedal, .6)
+
+
+def test_sequential_launch_clutch_preserves_the_transmission_controller():
+    rt, g, loaded = load("fr04", gears=6, gearbox="sequentialGearbox", pre=PREFERENCE)
+    assert loaded is not False and g.M.clutchProfile == "race"
+    assert g.frame(1, DT) == 0 and near(g.frame(.40, DT)**2, .5) and g.frame(0, DT) == 1
+    g.controller.mainController.shiftToGearIndex(7)
+    assert g.shiftCalls[1] == 7
+    rt.execute("input.clutch=0; electrics.values.clutchRatio=0.12; M.updateGFX(.016)")
+    assert g.electrics["values"].clutchRatio == .12
+
+
 def test_bite_curve_shape():
     rt, g, _ = load("covet")
     for name in profiles(g):

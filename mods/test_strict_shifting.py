@@ -53,7 +53,7 @@ obj = {getDirectionVector = function() return {x = 0, y = -1, z = SLOPE} end,
 sounds = {engineNode = 0, playSoundOnceFollowNode = function(name) sfx[#sfx + 1] = name end}
 bdebug = {setNodeDebugText = function() end}
 guihooks = {
-  message = function(msg, ttl, cat) if playerInfo.firstPlayerSeated then messages[#messages + 1] = {msg = msg, cat = cat or ""} end end,
+  message = function(msg, ttl, cat) if playerInfo.firstPlayerSeated then messages[#messages + 1] = {msg = type(msg) == "table" and msg.txt or msg, cat = cat or ""} end end,
   messageForSeatedPlayers = function(msg, ttl, cat) messages[#messages + 1] = {msg = type(msg) == "table" and msg.txt or msg, cat = cat or ""} end}
 damageTracker = {setDamage = function(g, n, x) damage[g .. "." .. n] = x end, getDamage = function(g, n) return damage[g .. "." .. n] end,
                  setDamageTemporary = function(g, n, x) damage[g .. "." .. n] = x end}
@@ -239,8 +239,11 @@ def run(rt, n, **kw):
 
 
 def py(t):
-    import lupa
-    return {k: py(x) for k, x in t.items()} if lupa.lua_type(t) == "table" else t
+    try:
+        from lupa.luajit21 import lua_type
+    except ImportError:
+        from lupa import lua_type
+    return {k: py(x) for k, x in t.items()} if lua_type(t) == "table" else t
 
 
 def st(g):
@@ -264,7 +267,7 @@ OUT1 = 6000 * RPM / 3.66   # gearbox output speed for 6000 rpm in 1st (171.7 rad
 
 # ------------------------------------------------------------------------------------------------ source citations
 def test_cited_game_lines_exist():
-    """The hooks this mod depends on are where its header says they are (0.40.6 local install)."""
+    """Check hook locations in the game source. Pairs give the 0.40.6 and 0.39.4 line numbers."""
     if not GAME.exists():
         print("SKIP game folder not found")
         return
@@ -273,28 +276,39 @@ def test_cited_game_lines_exist():
             130: "gearGrindLoop:setVolumePitch(1", 211: "synchroWearCoef = linearScale", 226: "clutchPressedEnough",
             233: "shiftMaxSynchroRate", 268: "invMaxExpectedOutputTorque", 481: "device:setGearIndex(0)",
             536: "updateGrinding = updateGrinding", 537: "setGearIndex = setGearIndex", 629: "maxSynchroRate or 5000"},
-        "vehicle/controller/vehicleController/shiftLogic/manualGearbox.lua": {210: 'shiftState == "gearGrind"',
-            211: "gearbox:setGearIndex(0)", 520: "gearbox:setGearIndex(0)", 552: "availableSyncTime",
-            557: "gearbox:setGearIndex(newDesiredGearIndex, availableSyncTime)", 573: "not gearbox.isGrindingShift"},
+        "vehicle/controller/vehicleController/shiftLogic/manualGearbox.lua": {(210, 208): 'shiftState == "gearGrind"',
+            (211, 209): "gearbox:setGearIndex(0)", (520, 517): "gearbox:setGearIndex(0)", (552, 549): "availableSyncTime",
+            (557, 554): "gearbox:setGearIndex(newDesiredGearIndex, availableSyncTime)", (573, 570): "not gearbox.isGrindingShift"},
         "vehicle/powertrain/combustionEngine.lua": {260: "outputTorqueState", 287: "local function lockUp",
-            503: "overRevDamage", 1397: "overRevDamage = 0", 1773: "maxOverRevDamage", 1978: "device.maxAV = device.maxRPM"},
+            503: "overRevDamage", (1397, 1391): "overRevDamage = 0", (1773, 1767): "maxOverRevDamage", (1978, 1972): "device.maxAV = device.maxRPM"},
         "vehicle/powertrain/frictionClutch.lua": {61: "frictionLossPerUpdate = 0", 84: "electrics.values[device.electricsClutchRatioName]",
             96: "damageLockTorqueCoef", 109: "device.clutchRatio = clutchRatio", 111: "frictionLossPerUpdate"},
-        "vehicle/powertrain.lua": {798: "local function breakDevice", 1142: "M.breakDevice"},
-        "vehicle/main.lua": {99: 'extensions.hook("updateGFX"', 101: "powertrain.updateGFX", 327: "lua/vehicle/extensions/auto",
-            454: 'extensions.hook("onReset"', 464: "powertrain.reset()"},
+        "vehicle/powertrain.lua": {(798, 783): "local function breakDevice", (1142, 1124): "M.breakDevice"},
+        "vehicle/main.lua": {(99, 90): 'extensions.hook("updateGFX"', (101, 92): "powertrain.updateGFX", (327, 314): "lua/vehicle/extensions/auto",
+            (454, 441): 'extensions.hook("onReset"', (464, 451): "powertrain.reset()"},
         "common/extensions.lua": {464: "rawset(_G, extName, m)", 608: "onExtensionLoaded(", 721: "FS:findFiles",
-            995: "onSerialize", 1062: "onDeserialize"},
-        "vehicle/controller/vehicleController/vehicleController.lua": {573: "gearboxMode", 667: "controlLogicModule.shiftToGearIndex",
-            762: '"autoClutch"'},
+            995: "onSerialize", (1062, 1060): "onDeserialize"},
+        "vehicle/controller/vehicleController/vehicleController.lua": {(573, 569): "gearboxMode", (667, 663): "controlLogicModule.shiftToGearIndex",
+            (762, 758): '"autoClutch"'},
         "common/guihooks.lua": {126: "local function message(msg, ttl, category"},
         "ge/extensions/core/input/actions.lua": {52: "lua/ge/extensions/core/input/actions/", 53: '"*.json"'},
         "ge/extensions/core/input/categories.lua": {9: "vehicle "},
     }
     for rel, lines in checks.items():
         text = (GAME / rel).read_text(errors="replace").splitlines()
-        for n, needle in lines.items():
-            assert needle in text[n - 1], f"{rel} L{n}: {needle!r} not in {text[n - 1]!r}"
+        for location, needle in lines.items():
+            candidates = location if isinstance(location, tuple) else (location,)
+            assert any(n <= len(text) and needle in text[n - 1] for n in candidates), (rel, candidates, needle)
+
+
+def test_0394_grind_notification_and_shift_coaching():
+    rt, g = make()
+    rt.execute("guihooks.messageForSeatedPlayers = nil")
+    rt.execute("settle(2, 150); lever(0); run(5); lever(3); run(30)")
+    assert session(g).clashes > 0 and "Return to neutral" in msgs(rt)
+    for result in ("clash", "forced", "block", "clutchless_ok"):
+        reason, correction = g.strictShifting.shiftLesson(rt.table_from({"from": 2, "to": 3, "result": result}))
+        assert reason and correction
 
 
 def test_input_actions_json():

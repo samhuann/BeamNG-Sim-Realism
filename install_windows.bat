@@ -13,7 +13,11 @@ if not exist "%UF%" (
 )
 if not exist "%UF%\mods" mkdir "%UF%\mods"
 for %%M in (manual_realism hotlap_ghost realcar_configs) do (
-  copy /Y "%HERE%mods\%%M.zip" "%UF%\mods\%%M.zip" >nul && echo Installed %%M.zip
+  if exist "%UF%\mods\%%M_local.zip" (
+    copy /Y "%HERE%mods\%%M.zip" "%UF%\mods\%%M_local.zip" >nul && echo Updated %%M_local.zip
+  ) else (
+    copy /Y "%HERE%mods\%%M.zip" "%UF%\mods\%%M.zip" >nul && echo Installed %%M.zip
+  )
 )
 echo.
 choice /C YN /M "Also install the MOZA R5 + ES rim bindings and force-feedback settings (your current ones are backed up)"

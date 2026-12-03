@@ -185,10 +185,10 @@
           ["id1:", "id2:"],
           {"beamPrecompression":1.0, "beamType":"|NORMAL", "beamLongBound":1, "beamShortBound":1},
           {"beamSpring":10001000,"beamDamp":100,"beamDeform":65000,"beamStrength":225000},
-          ["fh6r", "fh6l",{"vkTag":"steer_rack_F"}],
+          ["fh6r", "fh6l"],
           {"beamSpring":15001000},
-          ["fh3r", "fh6r", {"beamPrecompression":"$=$toe_FR_wide-$steer_center_F","beamPrecompressionTime":0.5,"vkTag":"steer_link_FR"}],
-          ["fh3l", "fh6l", {"beamPrecompression":"$=$toe_FR_wide+$steer_center_F","beamPrecompressionTime":0.5,"vkTag":"steer_link_FL"}],
+          ["fh3r", "fh6r", {"beamPrecompression":"$=$toe_FR_wide-$steer_center_F","beamPrecompressionTime":0.5}],
+          ["fh3l", "fh6l", {"beamPrecompression":"$=$toe_FR_wide+$steer_center_F","beamPrecompressionTime":0.5}],
           //steering damper
           {"beamPrecompression":1.0, "beamType":"|BOUNDED", "beamLongBound":1.0, "beamShortBound":1.0},
           {"beamSpring":0,"beamDeform":15120,"beamStrength":37800},

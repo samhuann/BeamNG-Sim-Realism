@@ -1,1 +1,9 @@
 *.bat text eol=crlf
+# Keep packaged mod sources byte-identical on Windows and Unix checkouts.
+mods/hotlap_ghost/** text=auto eol=lf
+mods/manual_realism/** text=auto eol=lf
+mods/realcar_configs/**/*.pc text eol=lf
+mods/realcar_configs/**/*.json text eol=lf
+# The builder embeds stock JBeam excerpts with their original line endings.
+mods/realcar_configs/**/*.jbeam -text whitespace=cr-at-eol
+figures/data/clutch_capacity_curves.csv -text whitespace=cr-at-eol

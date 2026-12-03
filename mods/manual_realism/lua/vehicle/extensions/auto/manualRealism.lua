@@ -42,8 +42,8 @@
 --  * Assist setting: vehicleController.lua L762 `settings.getValue("autoClutch", true, playerInfo.persona)`,
 --    read at init and on settings change; we read it the same way at the same times.
 --
--- Driver aids (same game version). All of them only run where the clutch code above runs (realistic mode,
--- clutch assistant off, H-pattern manualGearbox; the extension unloads elsewhere) and release everything otherwise.
+-- Driver aids run in realistic mode with the clutch assistant off and an H-pattern manual gearbox.
+-- A sequential gearbox with a friction clutch uses the pedal curve while the driver controls the clutch.
 --  * rpm aids (rev-match, rev hang, anti-stall) never write throttle; they raise the engine's own idle target, read in
 --    the 100 Hz fixed step, combustionEngine.lua L712-715: `idleAV = max(device.idleAV, device.idleAVOverwrite)`,
 --    `maxIdleThrottle = min(max(device.maxIdleThrottle, device.maxIdleThrottleOverwrite), 1)`,
@@ -120,6 +120,7 @@ local PROFILES = {
                   idleUp = 150, hangRate = 2000},
   boxster_986  = {biteStart = 0.45,  biteWidth = 0.20},  -- c 0.45, w 0.20
   s2000        = {biteStart = 0.525, biteWidth = 0.15},  -- AP1: c 0.40, w 0.15, no CDV (AP2: w 0.20, cdvRate 10)
+  skyline_r34_gtr = {biteStart = 0.40, biteWidth = 0.20},  -- stock BNR34 six-speed, estimated mid-travel band (see clutch research)
   -- ND: Hill Launch Assist "about 2 seconds", clutch must be down (Mazda manual); rev hang inference, rate P.
   miata_nd     = {biteStart = 0.35,  biteWidth = 0.30,  -- c 0.50, w 0.30; CDV unknown
                   hsaTime = 2, hangRate = 2000},
@@ -127,6 +128,8 @@ local PROFILES = {
   gr86         = {biteStart = 0.54,  biteWidth = 0.12, cdvRate = 10,  -- c 0.40, w 0.12 ("much tighter window"); factory valve, no timing
                   hsaTime = 2, hangRate = 2000},
   e36          = {biteStart = 0.50,  biteWidth = 0.20, cdvRate = 6},   -- c 0.40, w 0.20; BMW CDV (G8x: 162 ms stock)
+  e30          = {biteStart = 0.50,  biteWidth = 0.20},  -- stock E30 estimate; no confirmed delay valve
+  ae86         = {biteStart = 0.45,  biteWidth = 0.20},  -- stock AE86 hydraulic clutch, c 0.45
   race         = {biteStart = 0.525, biteWidth = 0.15},  -- puck/cerametallic: default centre 0.40, band 0.15, no CDV (same curve as s2000 by coincidence)
 }
 -- Stricter synchros, if wanted: add synchroRate = 1200 to a profile (a Covet 1->2 at 6000 rpm then needs ~0.23 s in neutral).
@@ -142,18 +145,57 @@ local CARS = {
   bolide = "race",                                -- gated exotic, abrupt clutch
   -- installed mods
   bmw_e36 = "e36",  -- E36 M3 5-speed: R is top-left per BMW manual = HGP default, no remap
-  mate30 = "e36",                                 -- E30 (325i R up-left, M3 dogleg): no remap
+  mate30 = "e30", ae86 = "ae86", fr04 = "race",   -- Carbonworks F4: estimated race clutch
   tgr2020 = "e36",                                -- A90 GR Supra 6MT is the BMW ZF S6-53 with BMW CDV
-  ["205jp"] = "fiesta_st", estr34 = "s2000",
+  ["205jp"] = "fiesta_st",
   matcharger = "mustang_s650", cocacharger = "mustang_s650",
 }
+
+-- Several RealCar builds share a BeamNG chassis. A fitted gearbox also identifies a renamed build.
+local REALCAR_CLUTCH = {
+  realcar_s650_gt       = {"mustang_s650", "realcar_s650_transmission_6M"},
+  realcar_gr86          = {"gr86",         "realcar_gr86_transmission_6M"},
+  realcar_mx5_nd2       = {"miata_nd",     "realcar_nd2_transmission_6M"},
+  realcar_s2000_ap1     = {"s2000",        "realcar_s2000_transmission_6M"},
+  realcar_fiesta_st     = {"fiesta_st",    "realcar_fiestast_transmission_6M"},
+  realcar_986_boxster_s = {"boxster_986",  "realcar_986s_transaxle_6M"},
+  realcar_fe1_civic_si  = {"civic_si_fe1", "realcar_fe1_transmission_6M"},
+  realcar_fl5_type_r    = {"type_r_fl5",   "realcar_fl5_transmission_6M"},
+  realcar_focus_st      = {"focus_st",     "realcar_focusst_transmission_6M"},
+  realcar_challenger_392 = {"default"},  -- no Challenger bite range in the research
+  realcar_challenger_rt  = {"default"},
+}
+local clutchByGearboxPart = {
+  estr34_transmission_6M = "skyline_r34_gtr",
+  estr34_transmission_6M_race = "race",
+  estr34_transmission_6M_sq = "race",
+}
+for _, entry in pairs(REALCAR_CLUTCH) do
+  if entry[2] then clutchByGearboxPart[entry[2]] = entry[1] end
+end
+
+local function fittedClutch(parts)
+  for key, part in pairs(parts or {}) do
+    local name = type(part) == "string" and part or key
+    if clutchByGearboxPart[name] then return clutchByGearboxPart[name] end
+  end
+end
+
+local function configuredClutchProfile()
+  local config = v.config or {}
+  local fitted = fittedClutch(v.data.activeParts) or fittedClutch(config.parts)
+  if fitted then return fitted end
+  local filename = type(config.partConfigFilename) == "string" and config.partConfigFilename:lower()
+  local stem = filename and filename:match("([^/\\]+)%.pc$")
+  return REALCAR_CLUTCH[stem] and REALCAR_CLUTCH[stem][1]
+end
 
 local min, max, sqrt, abs = math.min, math.max, math.sqrt, math.abs
 local RPM = math.pi / 30  -- rpm -> rad/s
 
 local cfg = PROFILES.default
-local carName, profileName = "?", "default"
-local seenGearbox, gearbox, clutch  -- device seen last frame, and the manual gearbox / its friction clutch
+local carName, profileName, clutchProfileName = "?", "default", "default"
+local seenGearbox, gearbox, clutch  -- device seen last frame, and the supported gearbox / its friction clutch
 local autoClutch = true
 local lastRatio = 1
 local origShift, wrappedShift
@@ -171,16 +213,34 @@ local function smoothstep(x)
 end
 
 -- pedal (0 up .. 1 floor) -> clutchRatio such that frictionClutch capacity (~ratio^2) follows the smoothstep
-local function pedalToRatio(pedal, c)
+local function normalizedPedal(raw, midpoint)
+  raw = min(max(raw, 0), 1)
+  if not midpoint then return raw end
+  if raw <= midpoint then return 0.5 * raw / midpoint end
+  return 0.5 + 0.5 * (raw - midpoint) / (1 - midpoint)
+end
+
+-- Convert the curve's normalized travel back to the reading on the physical pedal viewer.
+local function pedalReading(travel, midpoint)
+  if not midpoint then return travel end
+  if travel <= 0.5 then return 2 * travel * midpoint end
+  return midpoint + (2 * travel - 1) * (1 - midpoint)
+end
+
+local function pedalToRatio(raw, c)
+  local pedal = normalizedPedal(raw, c.pedalMidpoint)
   return sqrt(smoothstep((1 - pedal - c.biteStart) / c.biteWidth))
 end
 
 local function findDevices()
-  local gb = powertrain.getDevice("gearbox")       -- same lookup as vehicleController.lua L1045
-  local cl = gb and gb.parent
-  if gb and gb.type == "manualGearbox" and cl and cl.type == "frictionClutch" and (cl.electricsClutchRatioName or "clutchRatio") == "clutchRatio" then
-    return gb, cl
+  local gb = powertrain.getDevice("gearbox")
+  if not gb and powertrain.getDevicesByType then
+    local manual = powertrain.getDevicesByType("manualGearbox") or {}
+    local sequential = powertrain.getDevicesByType("sequentialGearbox") or {}
+    if #manual + #sequential == 1 then gb = manual[1] or sequential[1] end
   end
+  local cl = gb and gb.parent
+  if cl and cl.type == "frictionClutch" and (gb.type == "manualGearbox" or gb.type == "sequentialGearbox") then return gb, cl end
 end
 
 local function detect()
@@ -190,7 +250,7 @@ local function detect()
   engine = eng and eng.type == "combustionEngine" and eng or nil
   origP = engine and engine.idleControllerP
   engineHeld, limiterHeld = false, false
-  if gearbox and cfg.synchroRate then
+  if gearbox and gearbox.type == "manualGearbox" and cfg.synchroRate then
     for i in pairs(gearbox.shiftMaxSynchroRate) do
       if i > 0 then gearbox.shiftMaxSynchroRate[i] = cfg.synchroRate end
     end
@@ -198,7 +258,7 @@ local function detect()
 end
 
 local function mapGear(idx)
-  if not gearbox or type(idx) ~= "number" then return idx end
+  if not gearbox or gearbox.type ~= "manualGearbox" or type(idx) ~= "number" then return idx end
   local map = cfg.slotMap and cfg.slotMap[gearbox.maxGearIndex]
   if map and map[idx] ~= nil then return map[idx] end
   if idx > gearbox.maxGearIndex then return 0 end  -- no gate there: neutral, not top gear
@@ -314,7 +374,42 @@ local function updateAids(dt, pedal, ratio)
   end
 end
 
+local nextSettingsCheck, lastCalibration = 0, nil
+
+local function readPedalSettings()
+  local setup = jsonReadFile and jsonReadFile('settings/manual_realism/clutch.json')
+  if type(setup) ~= 'table' then setup = {} end
+  local first, full = tonumber(setup.releaseAtFirstGrip), tonumber(setup.releaseAtFullGrip)
+  local personal = false
+  if clutchProfileName == "default" then
+    cfg.biteStart, cfg.biteWidth, cfg.pedalMidpoint = PROFILES.default.biteStart, PROFILES.default.biteWidth, nil
+    if first and full and first >= 0 and full <= 1 and full > first then
+      personal = true
+      cfg.biteStart, cfg.biteWidth = first, full - first
+      local midpoint = tonumber(setup.pedalMidpoint)
+      if midpoint and midpoint > 0.02 and midpoint < 0.98 then cfg.pedalMidpoint = midpoint end
+    end
+  end
+  local calibration = setup.calibrationId or false
+  if calibration ~= lastCalibration and playerInfo and playerInfo.anyPlayerSeated then
+    local report = {id = setup.calibrationId, model = carName, profile = clutchProfileName,
+                    firstGripPedal = pedalReading(1 - cfg.biteStart, cfg.pedalMidpoint),
+                    fullGripPedal = pedalReading(1 - cfg.biteStart - cfg.biteWidth, cfg.pedalMidpoint),
+                    personal = personal}
+    -- Atomic rename is unavailable in vehicle Lua. The viewer retries an incomplete read.
+    local ok, written = pcall(jsonWriteFile, 'temp/clutch_viewer_ack.json', report, false)
+    if ok and written then lastCalibration = calibration end
+  end
+end
+
 local function updateGFX(dt)
+  if playerInfo and playerInfo.anyPlayerSeated then
+    nextSettingsCheck = nextSettingsCheck - dt
+    if nextSettingsCheck <= 0 then
+      nextSettingsCheck = 0.5
+      readPedalSettings()
+    end
+  end
   if powertrain.getDevice("gearbox") ~= seenGearbox then releaseAids() detect() end  -- powertrain fell back to a full init
   local ev = electrics.values
   if not clutch or autoClutch or ev.gearboxMode ~= "realistic" then
@@ -323,6 +418,11 @@ local function updateGFX(dt)
     return
   end
   local pedal = ev.clutchOverride or min(max(input.clutch or 0, 0), 1)  -- exactly what the controller used (L461)
+  local sequential = gearbox.type == "sequentialGearbox"
+  if sequential and ev.clutchRatio ~= nil and abs(ev.clutchRatio - (1 - pedal)) > 0.00001 then
+    lastRatio = ev.clutchRatio  -- the sequential controller currently owns the clutch during the shift
+    return
+  end
   local ratio = pedalToRatio(pedal, cfg)
   if cfg.cdvRate and ratio > lastRatio then
     ratio = min(ratio, lastRatio + cfg.cdvRate * dt)  -- delay valve: slows engagement only
@@ -330,8 +430,9 @@ local function updateGFX(dt)
   lastRatio = ratio
   ev.clutchRatio = ratio      -- read by frictionClutch.updateTorque (L84) on every physics step until next frame
   ev.clutch = 1 - ratio       -- keep the vanilla relation (L550) for UI/OutGauge; raw pedal stays in clutch_input
+  if clutch.electricsClutchRatioName then ev[clutch.electricsClutchRatioName] = ratio end
   clutch.clutchRatio = ratio  -- what the shift-acceptance check reads (manualGearbox.lua L226); physics sets the same
-  updateAids(dt, pedal, ratio)
+  if not sequential then updateAids(dt, normalizedPedal(pedal, cfg.pedalMidpoint), ratio) end
 end
 
 local function onExtensionLoaded()
@@ -343,27 +444,32 @@ local function onExtensionLoaded()
   for _, src in ipairs({PROFILES.default, PROFILES[profileName] or {}, over}) do
     for k, val in pairs(src) do cfg[k] = val end
   end
-  M.cfg = cfg
-
+  clutchProfileName = configuredClutchProfile() or profileName
+  if clutchProfileName ~= profileName then
+    local curve = PROFILES[clutchProfileName]
+    cfg.biteStart, cfg.biteWidth, cfg.cdvRate = curve.biteStart, curve.biteWidth, curve.cdvRate
+  end
+  M.cfg, M.clutchProfile = cfg, clutchProfileName
   detect()
   if not gearbox then
-    log("D", "manualRealism", carName .. ": no H-pattern gearbox with a friction clutch, unloading")
+    log("D", "manualRealism", carName .. ": no supported gearbox with a friction clutch, unloading")
     return false
   end
   autoClutch = settings.getValue("autoClutch", true, playerInfo.persona)
+  readPedalSettings()
   lastRatio = electrics.values.clutchRatio or 1
   rm.gear = gearbox.gearIndex
 
   local mc = controller.mainController
-  if mc and mc.shiftToGearIndex and not origShift then
+  if gearbox.type == "manualGearbox" and mc and mc.shiftToGearIndex and not origShift then
     origShift = mc.shiftToGearIndex
     wrappedShift = function(idx) return origShift(mapGear(idx)) end
     mc.shiftToGearIndex = wrappedShift
   end
 
   local map = cfg.slotMap and cfg.slotMap[gearbox.maxGearIndex]
-  log("I", "manualRealism", string.format("car=%s profile=%s biteStart=%.3f biteWidth=%.3f cdvRate=%s synchroRate=%s gears=%d slotMap=%s autoClutch=%s",
-    carName, profileName, cfg.biteStart, cfg.biteWidth, tostring(cfg.cdvRate), tostring(cfg.synchroRate),
+  log("I", "manualRealism", string.format("car=%s profile=%s clutchProfile=%s biteStart=%.3f biteWidth=%.3f cdvRate=%s synchroRate=%s gears=%d slotMap=%s autoClutch=%s",
+    carName, profileName, clutchProfileName, cfg.biteStart, cfg.biteWidth, tostring(cfg.cdvRate), tostring(cfg.synchroRate),
     gearbox.maxGearIndex, map and "on" or "off", tostring(autoClutch)))
   log("I", "manualRealism", string.format("aids: hsaTime=%s revMatch=%s hangRate=%s idleUp=%s launchRPM=%s engine=%s",
     tostring(cfg.hsaTime), tostring(cfg.revMatch), tostring(cfg.hangRate), tostring(cfg.idleUp), tostring(cfg.launchRPM),
@@ -379,9 +485,13 @@ end
 
 M.onExtensionLoaded = onExtensionLoaded
 M.onExtensionUnloaded = onExtensionUnloaded
+M.onPlayersChanged = function(seated)
+  if seated then lastCalibration, nextSettingsCheck = nil, 0 end
+end
 M.updateGFX = updateGFX
 M.onReset = function() lastRatio = 1 releaseAids() end
 M.onSettingsChanged = function() autoClutch = settings.getValue("autoClutch", true, playerInfo.persona) end
+M.physicalPedal = function(raw) return normalizedPedal(raw, cfg.pedalMidpoint) end
 M.pedalToRatio = pedalToRatio  -- for the console and offline tests
 local function say(what, on)
   guihooks.message("manualRealism: " .. what .. (on and " on" or " off"), 3, "manualRealism")

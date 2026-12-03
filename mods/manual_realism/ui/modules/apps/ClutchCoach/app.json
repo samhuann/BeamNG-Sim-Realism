@@ -1,0 +1,20 @@
+{
+  "domElement": "<clutch-coach></clutch-coach>",
+  "name": "Clutch Coach",
+  "directive": "clutchCoach",
+  "types": [
+    "ui.apps.categories.racing"
+  ],
+  "category": "Gameplay",
+  "description": "Small shift tips with the cause and one correction.",
+  "author": "manual_realism",
+  "version": "1.0",
+  "interactive": "no",
+  "vue": true,
+  "css": {
+    "left": "180px",
+    "bottom": "172px",
+    "width": "315px",
+    "height": "58px"
+  }
+}

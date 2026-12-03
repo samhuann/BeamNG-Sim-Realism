@@ -125,7 +125,6 @@
     ],
     "flexbodies": [
         ["mesh", "[group]:", "nonFlexMaterials"],
-        ["covet_steeringrack", ["covet_subframe_F"], [], {"scale":{"x":0.9,"y":1,"z":1}}],
         ["covet_tierod", ["covet_tierod_F","covet_steeringbox_F","covet_hub_FR","covet_hub_FL"]],
     ],
     "rails": {
@@ -158,12 +157,12 @@
           ["id1:", "id2:"],
           {"beamPrecompression":1.0, "beamType":"|NORMAL", "beamLongBound":1, "beamShortBound":1},
           {"beamSpring":8001000,"beamDamp":100,"beamDeform":81000,"beamStrength":174000},
-          ["fh8r", "fh8l", {"vkTag":"steer_rack_F"}],
+          ["fh8r", "fh8l"],
           //toe (below 1 = toe out, above 1 = toe in)
           {"beamSpring":12001000,"beamDamp":100},
           {"beamDeform":71000,"beamStrength":154000},
-          ["fh3r", "fh8r", {"vkTag":"steer_link_FR", "beamPrecompression":"$=$toe_FR-$steer_center_F","beamPrecompressionTime":0.5}],
-          ["fh3l", "fh8l", {"vkTag":"steer_link_FL", "beamPrecompression":"$=$toe_FR+$steer_center_F","beamPrecompressionTime":0.5}],
+          ["fh3r", "fh8r", {"beamPrecompression":"$=$toe_FR-$steer_center_F","beamPrecompressionTime":0.5}],
+          ["fh3l", "fh8l", {"beamPrecompression":"$=$toe_FR+$steer_center_F","beamPrecompressionTime":0.5}],
           //steering damper
           {"beamPrecompression":1.0, "beamType":"|BOUNDED", "beamLongBound":1.0, "beamShortBound":1.0},
           {"beamLimitSpring":0,"beamLimitDamp":0},

@@ -4,7 +4,7 @@
   "types": [
     "ui.apps.categories.racing"
   ],
-  "description": "Lap timer with sectors and live delta, plus a physical ghost of your best lap (control panel).",
+  "description": "Race your evolving best time against a pass-through car with live physics, recorded controls and a live delta.",
   "css": {
     "left": "10px",
     "top": "120px",

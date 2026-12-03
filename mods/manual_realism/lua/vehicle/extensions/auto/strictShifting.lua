@@ -171,7 +171,11 @@ session = newSession()
 local function say(msg, ttl, cat) guihooks.message(msg, ttl, "strictShifting." .. cat) end
 local function gearName(i) return i == 0 and "N" or (i < 0 and "R" or tostring(i)) end
 local function letterFor(s) return s >= 90 and "A" or s >= 75 and "B" or s >= 60 and "C" or s >= 40 and "D" or "F" end
-local function pedal() return electrics.values.clutchOverride or min(max(input.clutch or 0, 0), 1) end  -- as vc L461
+local function pedal()
+  local raw = electrics.values.clutchOverride or min(max(input.clutch or 0, 0), 1)
+  local realism = rawget(_G, "manualRealism")
+  return realism and realism.physicalPedal and realism.physicalPedal(raw) or raw
+end
 
 -- settings --------------------------------------------------------------------------------------------------------
 local function readSettings()
@@ -251,7 +255,7 @@ local function addWear(dev, i, amount)
   local rep = dev.previouslyReportedSynchroWear  -- vanilla's message rule and text, [mg] L132-146
   local r0 = rep and rep[i] or 0
   if rep and ((w1 > 0 and r0 <= 0) or w1 - r0 >= 0.01 or (w1 >= 1 and w1 > r0)) then
-    guihooks.messageForSeatedPlayers({txt = string.format("Synchronizer damage (Gear %g): %d%%", i, clamp(w1 * 100, 1, 100)),
+    guihooks.message({txt = string.format("Synchronizer damage (Gear %g): %d%%", i, clamp(w1 * 100, 1, 100)),
       context = {}}, 5, "vehicle.damage.synchros")
     rep[i] = w1
   end
@@ -345,16 +349,46 @@ local function writeEvent(kind, from, to, notes)
   writeRow({from = from, to = to, result = kind, popout = kind == "popout", lug = kind == "lug", ride = kind == "riding"}, notes)
 end
 
-local function gradeLine(r, why)
-  local parts = {string.format("%s->%s  %s %d", gearName(r.from), gearName(r.to), r.letter, r.score)}
-  if r.engagedAt then
-    parts[#parts + 1] = string.format("%.2f s", r.engagedAt - r.tOut) .. ((r.need or 0) > 0.02 and string.format(" (sync %.2f)", r.need) or "")
+-- Pick the most actionable measured fault for the HUD. The CSV retains every penalty.
+local function shiftLesson(r, why)
+  local up = r.from > 0 and r.to > r.from
+  if (r.peakRatio or 0) >= C.warnRatio then
+    if r.to > 0 and r.from > r.to then
+      return "The downshift took the engine past its limiter.", "Slow down more before selecting that lower gear."
+    end
+    return "Engine speed went past the limiter.", "Lift the throttle and shift up earlier."
+  elseif r.result == "clash" or r.result == "clutchless_ok" then
+    return "You selected the gear before the clutch released.", "Press the clutch fully before moving the lever into gear."
+  elseif r.result == "block" or r.result == "forced" then
+    return "You moved the lever before the gear speeds matched.", "Keep the clutch down and pause briefly in neutral."
+  elseif r.dump or (r.shockSF or 0) > GRADE.shockSF then
+    return "The drivetrain jolted as the clutch took up.", "Ease the pedal through the middle of its travel."
+  elseif r.ride then
+    return "You kept the clutch partly pressed after the shift.", "Take your foot off once the gear is engaged."
+  elseif r.lug then
+    return "The gear was too high for the engine speed.", "Downshift before asking for more throttle."
+  elseif (r.slipJ or 0) * 0.001 > (r.launch and GRADE.launchSlipKJ or GRADE.slipKJ) then
+    return "The clutch slipped too long under load.", "Use less throttle and finish releasing the pedal as the car pulls."
+  elseif r.revErr and not r.launch and r.to > 0 and math.abs(r.revErr) >= (up and GRADE.upRevTol + GRADE.revPerPoint or GRADE.revPerPoint) then
+    local rpm = math.floor(math.abs(r.revErr) + 0.5)
+    if r.revErr > 0 then
+      return "Revs were " .. rpm .. " rpm high at engagement.", "Let the revs fall a little further before releasing the clutch."
+    end
+    return "Revs were " .. rpm .. " rpm low at engagement.",
+      up and "Complete the upshift sooner, before the revs fall as far." or "Give a little more throttle blip with the clutch down."
+  elseif why and #why > 0 then
+    return "The upshift took too long.", "Select the next gear smoothly before engine speed drops."
   end
-  parts[#parts + 1] = string.format("clutch %d%%", floor(r.pedalMax * 100 + 0.5))
-  if r.revErr then parts[#parts + 1] = string.format("%+d rpm", floor(r.revErr + 0.5)) end
-  parts[#parts + 1] = #why > 0 and table.concat(why, ", ") or "clean"
-  if r.peakRPM > 0 then parts[#parts + 1] = string.format("peak %d (%.2fx)", floor(r.peakRPM + 0.5), r.peakRatio) end
-  return table.concat(parts, " | ")
+  return "Clean shift", ""
+end
+
+local function coach(title, mistake, nextTime, ttl, cat)
+  if not playerInfo.firstPlayerSeated then return end
+  if guihooks.trigger then
+    guihooks.trigger("ManualShiftCoach", {title = title, mistake = mistake, nextTime = nextTime, ttl = ttl})
+  else
+    say(title .. "  " .. mistake .. "  " .. nextTime, ttl, cat)
+  end
 end
 
 local function closeRecord()
@@ -367,7 +401,11 @@ local function closeRecord()
   session.shifts = session.shifts + 1
   session.scoreSum = session.scoreSum + r.score
   session.grades[r.letter] = session.grades[r.letter] + 1
-  if showGrades then say(gradeLine(r, why), 4, "grade") end
+  if showGrades then
+    local mistake, nextTime = shiftLesson(r, why)
+    local title = string.format("%s â†’ %s   %s %d", gearName(r.from), gearName(r.to), r.letter, r.score)
+    coach(title, mistake, nextTime, nextTime == "" and 2 or 6, "grade")
+  end
   writeRow(r, table.concat(why, "; "))
   M.lastRecord = r
 end
@@ -447,7 +485,7 @@ local function endDump()
       say(string.format("Clutch dump: %s broke (shock %.1fx)", s.uiName or s.name, sf), 6, "damage")
     end
   elseif showGrades and sf > GRADE.shockSF then
-    say(string.format("Clutch dump: driveline shock %.1fx", sf), 3, "event")
+    coach("Clutch release", "The drivetrain jolted when the clutch grabbed.", "Ease the pedal through the bite before releasing it fully.", 6, "event")
   end
 end
 
@@ -470,7 +508,11 @@ local function flagEvent(kind)
     writeEvent(kind, gb.gearIndex, gb.gearIndex, string.format("%d rpm", floor((eng and eng.outputAV1 or 0) * AV2RPM + 0.5)))
   end
   if showGrades then
-    say(kind == "lug" and "Lugging: too few revs for full throttle - downshift" or "Riding the clutch - foot off the pedal", 3, "event")
+    if kind == "lug" then
+      coach("Lugging", "The engine is struggling in this gear.", "Select a lower gear before adding throttle.", 6, "event")
+    else
+      coach("Riding the clutch", "The pedal is still partly pressed under power.", "Release it fully once the gear is engaged.", 6, "event")
+    end
   end
 end
 
@@ -530,7 +572,11 @@ local function strictSet(w, dev, idx, t)
   dog[i] = min(1, d0 + C.dogPerClash * min(dAV0 / 100, 3))
   rec.dogAdded = rec.dogAdded + dog[i] - d0
   if showGrades then
-    say(mode == "clash" and "GRIND - no clutch. Lever back to N to try again" or "CRUNCH - lever faster than the synchro", 2, "event")
+    if mode == "clash" then
+      coach("Gear grind", "The clutch was still gripping when you selected gear.", "Return to neutral, press the clutch fully, then select the gear.", 6, "event")
+    else
+      coach("Shift blocked", "The gear speeds had too little time to match.", "Hold the clutch down and pause briefly in neutral before retrying.", 6, "event")
+    end
   end
 end
 
@@ -821,6 +867,7 @@ M.set = function(field, value)  -- per-field override, saved: strictShifting.set
   return C[field]
 end
 M.gradeRecord = gradeRecord
+M.shiftLesson = shiftLesson
 M.getSession = function() return session end
 M.getState = function()
   return {live = live, preset = presetName, showGrades = showGrades, pending = pending, rec = rec, dog = dog, exc = exc,

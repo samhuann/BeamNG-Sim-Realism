@@ -320,6 +320,12 @@ Bite = center of the engagement band, as a fraction of travel from the top. Band
 - CDV cars (stock Si/FL5, AP2, GR86, E36 M3, 05+ K-series): add ~60–100 ms release-only smoothing. Use none for "deleted" or AP1.
 - Mustang S650: if the MOZA pedal allows a force-curve or elastomer change, add a mid-travel hump with a drop-off near the floor (over-center spring); otherwise keep a smooth progressive spring and a high, moderately wide band.
 
+### Nissan Skyline GT-R R34 (BNR34, stock six-speed)
+
+Nissan specifies 169–179 mm pedal height, 5–12 mm free play and a pedal height above 81 mm at clutch release. The service data gives an adjustment limit. It does not give the torque-capacity curve or a bite percentage. Pedal height above the floor and distance travelled by the pedal are different measurements. [Nissan Skyline R34 service supplement, SD-5](https://www.yariksteel.ru/manual/R34/R34_Service_supplement_1.pdf#page=192)
+
+For the stock six-speed in the `estr34` mod, the simulation starts taking up drive at 60% pressed, reaches half capacity at 50%, and locks at 40%. This mid-travel estimate leaves room to modulate on launch. The race and sequential transmissions use the race curve. The five-speed uses the generic manual or the driver's saved preference.
+
 ### Gaps
 - The whole table should be recalibrated once the user has a luggage-scale force reading on their own 2026 GT (force at 25/50/75/100% travel, total travel in mm, and the pedal heights where drag starts and full lock-up occurs). A single real anchor would let every other row be scaled from the relative ranking.
 - Sources that blocked fetching and may hold better owner data: planet-9.com (Boxster), focusst.org (Focus ST), fiestastforum.com, mustang7g.com S650 threads, ft86club.com (GR86), miata.net forums (ND), k20a.org.
