@@ -8,6 +8,7 @@ This fork has been used in-game on BeamNG.drive 0.39.4. The original project tar
 
 | Mod (zip in `mods/`) | What it does |
 |---|---|
+| `event_car_picker.zip` | Choose your player car for AI races and scenarios from BeamNG’s vehicle catalog, or race a copy of your current build. |
 | `hotlap_ghost.zip` | Lap timer with sectors and live delta. Race an opaque, pass-through physics car that replays your best drive and updates after a win. |
 | `manual_realism.zip` | Real clutch bite point per car, clutch delay valve, H-gate lockout, factory driver aids (hill-start assist, rev-matching, rev hang, anti-stall, launch control), electric vs hydraulic steering feel, and strict shifting with shift grades. |
 | `realcar_configs.zip` | Ready-to-spawn "RealCar" configs of stock cars with real gearing and steering lock (Mustang S650, Type R FL5, Civic Si FE1, Focus ST, Fiesta ST, Boxster S 986, S2000, MX-5 ND, GR86, Challenger), plus "(real ratios)" gearbox fixes for some stock cars. |
@@ -16,7 +17,7 @@ This fork has been used in-game on BeamNG.drive 0.39.4. The original project tar
 
 1. Run `git clone https://github.com/samhuann/BeamNG-Sim-Realism` or choose **Code → Download ZIP** and extract the folder.
 2. Start BeamNG.drive once and quit (creates the user folder), if you have never run it.
-3. Close BeamNG and double-click **`install_windows.bat`**. It copies the three mod zips into `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\mods` and offers to install the MOZA R5 + ES rim bindings (your current R5 bindings are backed up first).
+3. Close BeamNG and double-click **`install_windows.bat`**. It copies the four mod zips into `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\mods` and offers to install the MOZA R5 + ES rim bindings (your current R5 bindings are backed up first).
 4. After every `git pull`, run `install_windows.bat` again. To remove everything, run `uninstall_windows.bat`.
 
 ## First-time setup from a stock game (same hardware)
@@ -57,6 +58,12 @@ Pedals: calibrate throttle, brake and **clutch** (press each fully), leave every
 
 - **Hotlap Ghost:** start recording, stop and save, set a circuit line, add a sector, or toggle the visual replay.
 - **Strict shifting:** cycle strictness (off / realistic / brutal), toggle grade messages, session summary.
+
+## Choose a car for an AI race or scenario
+
+On the race or scenario selection screen, click **Event car** in the upper right. Choose **Browse cars…**, pick an installed vehicle and configuration, then click **Select Vehicle**. **Use my current build** saves a copy with your installed parts, tuning and paint. You can also bind **Choose event car** in Options → Controls to make this selection in freeroam.
+
+Start the event normally. Your choice carries over to retries and other events until you choose **Use event default**. Changes made while driving take effect on the next event start. The picker changes the player’s vehicle. An objective that requires equipment such as a trailer hitch still needs a compatible build.
 
 ## Using the ghost + lap timer
 

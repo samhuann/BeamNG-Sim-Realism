@@ -1,5 +1,6 @@
 *.bat text eol=crlf
 # Keep packaged mod sources byte-identical on Windows and Unix checkouts.
+mods/event_car_picker/** text=auto eol=lf
 mods/hotlap_ghost/** text=auto eol=lf
 mods/manual_realism/** text=auto eol=lf
 mods/realcar_configs/**/*.pc text eol=lf

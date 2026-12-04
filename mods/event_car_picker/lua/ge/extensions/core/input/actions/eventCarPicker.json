@@ -1,0 +1,10 @@
+{
+  "eventCarPicker_open": {
+    "cat": "gameplay",
+    "order": 245,
+    "ctx": "tlua",
+    "onDown": "extensions.eventCarPicker.open()",
+    "title": "Choose event car",
+    "desc": "Choose the player car for AI races and scenarios."
+  }
+}
