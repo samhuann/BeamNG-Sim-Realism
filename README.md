@@ -9,6 +9,7 @@ This fork has been used in-game on BeamNG.drive 0.39.4. The original project tar
 | Mod (zip in `mods/`) | What it does |
 |---|---|
 | `event_car_picker.zip` | Choose your player car for AI races and scenarios from BeamNG’s vehicle catalog, or race a copy of your current build. |
+| `radio_reset_shuffle.zip` | With Roadwave installed, resetting your car reshuffles the upcoming songs in your local playlist. The current song keeps playing, and paused music stays paused. |
 | `hotlap_ghost.zip` | Lap timer with sectors and live delta. Race an opaque, pass-through physics car that replays your best drive and updates after a win. |
 | `manual_realism.zip` | Real clutch bite point per car, clutch delay valve, H-gate lockout, factory driver aids (hill-start assist, rev-matching, rev hang, anti-stall, launch control), electric vs hydraulic steering feel, and strict shifting with shift grades. |
 | `realcar_configs.zip` | Ready-to-spawn "RealCar" configs of stock cars with real gearing and steering lock (Mustang S650, Type R FL5, Civic Si FE1, Focus ST, Fiesta ST, Boxster S 986, S2000, MX-5 ND, GR86, Challenger), plus "(real ratios)" gearbox fixes for some stock cars. |
@@ -17,7 +18,7 @@ This fork has been used in-game on BeamNG.drive 0.39.4. The original project tar
 
 1. Run `git clone https://github.com/samhuann/BeamNG-Sim-Realism` or choose **Code → Download ZIP** and extract the folder.
 2. Start BeamNG.drive once and quit (creates the user folder), if you have never run it.
-3. Close BeamNG and double-click **`install_windows.bat`**. It copies the four mod zips into `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\mods` and offers to install the MOZA R5 + ES rim bindings (your current R5 bindings are backed up first).
+3. Close BeamNG and double-click **`install_windows.bat`**. It copies the mod zips into `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\mods` and offers to install the MOZA R5 + ES rim bindings (your current R5 bindings are backed up first).
 4. After every `git pull`, run `install_windows.bat` again. To remove everything, run `uninstall_windows.bat`.
 
 ## First-time setup from a stock game (same hardware)
@@ -106,6 +107,8 @@ Open **Switch driver**, enter a name, and click **Add driver**. Click the person
 ## Tests
 
 `mods/test_*.py` are offline tests. The Lua tests need Python with `lupa` built against LuaJIT; some also read the game's own Lua (set `BEAMNG_DIR` to your BeamNG.drive folder). `python mods/test_realcar_configs.py` only needs the game folder.
+
+`python mods/test_radio_reset_shuffle.py` uses your installed Roadwave archive. Set `ROADWAVE_ZIP` if that archive is in a custom location.
 
 ## License
 

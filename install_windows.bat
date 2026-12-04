@@ -12,7 +12,7 @@ if not exist "%UF%" (
   exit /b 1
 )
 if not exist "%UF%\mods" mkdir "%UF%\mods"
-for %%M in (manual_realism hotlap_ghost realcar_configs event_car_picker) do (
+for %%M in (manual_realism hotlap_ghost realcar_configs event_car_picker radio_reset_shuffle) do (
   if exist "%UF%\mods\%%M_local.zip" (
     copy /Y "%HERE%mods\%%M.zip" "%UF%\mods\%%M_local.zip" >nul && echo Updated %%M_local.zip
   ) else (

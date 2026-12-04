@@ -3,6 +3,7 @@
 mods/event_car_picker/** text=auto eol=lf
 mods/hotlap_ghost/** text=auto eol=lf
 mods/manual_realism/** text=auto eol=lf
+mods/radio_reset_shuffle/** text=auto eol=lf
 mods/realcar_configs/**/*.pc text eol=lf
 mods/realcar_configs/**/*.json text eol=lf
 # The builder embeds stock JBeam excerpts with their original line endings.
