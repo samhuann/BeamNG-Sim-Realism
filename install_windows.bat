@@ -12,7 +12,7 @@ if not exist "%UF%" (
   exit /b 1
 )
 if not exist "%UF%\mods" mkdir "%UF%\mods"
-for %%M in (manual_realism hotlap_ghost realcar_configs event_car_picker radio_reset_shuffle) do (
+for %%M in (manual_realism hotlap_ghost realcar_configs event_car_picker radio_reset_shuffle local_wheel_glance) do (
   if exist "%UF%\mods\%%M_local.zip" (
     copy /Y "%HERE%mods\%%M.zip" "%UF%\mods\%%M_local.zip" >nul && echo Updated %%M_local.zip
   ) else (
@@ -20,12 +20,24 @@ for %%M in (manual_realism hotlap_ghost realcar_configs event_car_picker radio_r
   )
 )
 echo.
-choice /C YN /M "Also install the MOZA R5 + ES rim bindings and force-feedback settings (your current ones are backed up)"
+set "WHEEL=%UF%\settings\inputmaps\0004346e.diff"
+set "WHEEL_MODE=Preset"
+if not exist "%WHEEL%" goto freshBindings
+choice /C YFN /M "MOZA R5 + ES rim: Y updates just FL/PL, F applies the full wheel preset, N skips wheel setup"
+if errorlevel 3 goto done
+if not errorlevel 2 set "WHEEL_MODE=Glances"
+goto installBindings
+:freshBindings
+choice /C YN /M "Install the MOZA R5 + ES rim bindings and force-feedback preset"
 if errorlevel 2 goto done
-set "IM=%UF%\settings\inputmaps"
-if not exist "%IM%" mkdir "%IM%"
-if exist "%IM%\0004346e.diff" copy /Y "%IM%\0004346e.diff" "%IM%\0004346e.diff.backup" >nul
-copy /Y "%HERE%settings\inputmaps\0004346e.diff" "%IM%\0004346e.diff" >nul && echo Installed MOZA R5 bindings
+:installBindings
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%HERE%settings\Update-WheelBindings.ps1" -ProfilePath "%WHEEL%" -Mode %WHEEL_MODE%
+if errorlevel 1 (
+  echo Wheel setup failed. See the error above.
+  pause
+  exit /b 1
+)
+echo Installed MOZA R5 bindings.
 :done
 echo.
 echo Done. Start BeamNG.drive, then follow "First-time setup" in README.md.

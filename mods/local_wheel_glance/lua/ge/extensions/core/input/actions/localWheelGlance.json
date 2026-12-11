@@ -1,0 +1,20 @@
+{
+  "wheel_glance_left": {
+    "cat": "camera",
+    "order": 15,
+    "ctx": "tlua",
+    "title": "Glance left (hold)",
+    "desc": "Look left from the cockpit or hood. Release or pull away from a stop to face forward.",
+    "onDown": "extensions.load('localWheelGlance'); if extensions.localWheelGlance then extensions.localWheelGlance.press(PLAYER, -1) end",
+    "onUp": "if extensions.localWheelGlance then extensions.localWheelGlance.release(PLAYER, -1) end"
+  },
+  "wheel_glance_right": {
+    "cat": "camera",
+    "order": 15,
+    "ctx": "tlua",
+    "title": "Glance right (hold)",
+    "desc": "Look right from the cockpit or hood. Release or pull away from a stop to face forward.",
+    "onDown": "extensions.load('localWheelGlance'); if extensions.localWheelGlance then extensions.localWheelGlance.press(PLAYER, 1) end",
+    "onUp": "if extensions.localWheelGlance then extensions.localWheelGlance.release(PLAYER, 1) end"
+  }
+}

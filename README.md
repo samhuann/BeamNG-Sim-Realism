@@ -11,6 +11,7 @@ This fork has been used in-game on BeamNG.drive 0.39.4. The original project tar
 | `event_car_picker.zip` | Choose your player car for AI races and scenarios from BeamNG’s vehicle catalog, or race a copy of your current build. |
 | `radio_reset_shuffle.zip` | With Roadwave installed, resetting your car reshuffles the upcoming songs in your local playlist. The current song keeps playing, and paused music stays paused. |
 | `hotlap_ghost.zip` | Lap timer with sectors and live delta. Race an opaque, pass-through physics car that replays your best drive and updates after a win. |
+| `local_wheel_glance.zip` | In cockpit or hood view, hold **FL** to look left or **PL** to look right on the ES rim. Release to face forward. Pulling away from a stop also recenters the view. |
 | `manual_realism.zip` | Real clutch bite point per car, clutch delay valve, H-gate lockout, factory driver aids (hill-start assist, rev-matching, rev hang, anti-stall, launch control), electric vs hydraulic steering feel, and strict shifting with shift grades. |
 | `realcar_configs.zip` | Ready-to-spawn "RealCar" configs of stock cars with real gearing and steering lock (Mustang S650, Type R FL5, Civic Si FE1, Focus ST, Fiesta ST, Boxster S 986, S2000, MX-5 ND, GR86, Challenger), plus "(real ratios)" gearbox fixes for some stock cars. |
 
@@ -18,7 +19,7 @@ This fork has been used in-game on BeamNG.drive 0.39.4. The original project tar
 
 1. Run `git clone https://github.com/samhuann/BeamNG-Sim-Realism` or choose **Code → Download ZIP** and extract the folder.
 2. Start BeamNG.drive once and quit (creates the user folder), if you have never run it.
-3. Close BeamNG and double-click **`install_windows.bat`**. It copies the mod zips into `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\mods` and offers to install the MOZA R5 + ES rim bindings (your current R5 bindings are backed up first).
+3. Close BeamNG and double-click **`install_windows.bat`**. It copies the mod zips into `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\mods`. With an existing MOZA R5 profile, choose **Y** to update just FL and PL, **F** for the full wheel preset or **N** to skip wheel setup. A first-time install offers the full preset.
 4. After every `git pull`, run `install_windows.bat` again. To remove everything, run `uninstall_windows.bat`.
 
 ## First-time setup from a stock game (same hardware)
