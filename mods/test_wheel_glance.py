@@ -42,6 +42,10 @@ class WheelGlanceTest(unittest.TestCase):
     def button(self, side, event):
         self.lua.execute(self.actions[f"wheel_glance_{side}"][event])
 
+    def advance(self, seconds, fps=60):
+        for _ in range(round(seconds * fps)):
+            self.lua.globals().glance.onUpdate(1 / fps)
+
     def test_es_buttons_and_shipped_files(self):
         profile = json.loads((MODS.parent / "settings/inputmaps/0004346e.diff").read_bytes())
         # MOZA numbers the ES FL and PL buttons 21 and 34. BeamNG starts at zero.
@@ -57,27 +61,58 @@ class WheelGlanceTest(unittest.TestCase):
             with self.subTest(mode=mode):
                 self.lua.globals().mode = mode
                 degrees = "cams.driver.relativeYaw * 160" if mode == "driver" else "cams[mode].camRot.x"
-                for side, angle in (("left", -80), ("right", 80)):
+                for side, angle in (("left", -65), ("right", 65)):
                     self.button(side, "onDown")
-                    self.assertEqual(self.lua.eval(degrees), angle)
+                    self.assertEqual(self.lua.eval(degrees), 0)
+                    self.advance(0.1)
+                    self.assertTrue(0 < self.lua.eval(degrees) / angle < 0.2)
+                    self.advance(0.65)
+                    reached = self.lua.eval(degrees)
+                    self.assertTrue(0.95 < reached / angle < 1)
                     self.button(side, "onUp")
+                    self.assertEqual(self.lua.eval(degrees), reached)
+                    self.advance(0.1)
+                    self.assertTrue(0.6 < self.lua.eval(degrees) / reached < 1)
+                    self.advance(1.5)
                     self.assertEqual(self.lua.eval(degrees), 0)
 
     def test_pull_away_and_pressing_both_buttons(self):
         self.button("left", "onDown")
-        self.lua.execute("speed = 1.2; glance.onUpdate()")
+        self.advance(1)
+        self.lua.globals().speed = 1.2
+        self.advance(0.1)
+        self.assertLess(self.lua.eval("cams.driver.relativeYaw * 160"), -35)
+        self.advance(1.5)
         self.assertEqual(self.lua.eval("cams.driver.relativeYaw"), 0)
         self.button("left", "onUp")
         self.button("right", "onDown")
+        self.advance(1)
         self.button("left", "onDown")
+        original = self.lua.eval("cams.driver.relativeYaw * 160")
+        self.advance(1/60)
+        self.assertAlmostEqual(self.lua.eval("cams.driver.relativeYaw * 160"), original, delta=2)
+        self.advance(0.75)
+        self.assertLess(self.lua.eval("cams.driver.relativeYaw * 160"), -58)
         self.button("left", "onUp")
-        self.assertEqual(self.lua.eval("cams.driver.relativeYaw * 160"), 80)
+        self.advance(1)
+        self.assertAlmostEqual(self.lua.eval("cams.driver.relativeYaw * 160"), 65, delta=2)
         self.lua.execute("glance.onVehicleResetted(7)")
         self.assertEqual(self.lua.eval("cams.driver.relativeYaw"), 0)
+
+    def test_frame_rates_and_existing_manual_look(self):
+        positions = []
+        for fps in (30, 60, 120):
+            self.lua.execute("glance.onClientEndMission(); cams.driver.relativeYaw = 0.2")
+            self.button("right", "onDown")
+            self.assertEqual(self.lua.eval("cams.driver.relativeYaw * 160"), 32)
+            self.advance(0.5, fps)
+            positions.append(self.lua.eval("cams.driver.relativeYaw * 160"))
+        self.assertLess(max(positions) - min(positions), 1e-8)
 
     def test_orbit(self):
         self.lua.globals().mode = "orbit"
         self.button("left", "onDown")
+        self.advance(1)
         self.button("left", "onUp")
         self.assertEqual(self.lua.eval("cams.orbit.camRot.x"), 12)
 

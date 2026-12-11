@@ -11,7 +11,7 @@ This fork has been used in-game on BeamNG.drive 0.39.4. The original project tar
 | `event_car_picker.zip` | Choose your player car for AI races and scenarios from BeamNG’s vehicle catalog, or race a copy of your current build. |
 | `radio_reset_shuffle.zip` | With Roadwave installed, resetting your car reshuffles the upcoming songs in your local playlist. The current song keeps playing, and paused music stays paused. |
 | `hotlap_ghost.zip` | Lap timer with sectors and live delta. Race an opaque, pass-through physics car that replays your best drive and updates after a win. |
-| `local_wheel_glance.zip` | In cockpit or hood view, hold **FL** to look left or **PL** to look right on the ES rim. Release to face forward. Pulling away from a stop also recenters the view. |
+| `local_wheel_glance.zip` | In cockpit or hood view, hold **FL** to pan left or **PL** to pan right on the ES rim. The view eases toward 65° over about three quarters of a second. Release or pull away from a stop to pan back to center. |
 | `manual_realism.zip` | Real clutch bite point per car, clutch delay valve, H-gate lockout, factory driver aids (hill-start assist, rev-matching, rev hang, anti-stall, launch control), electric vs hydraulic steering feel, and strict shifting with shift grades. |
 | `realcar_configs.zip` | Ready-to-spawn "RealCar" configs of stock cars with real gearing and steering lock (Mustang S650, Type R FL5, Civic Si FE1, Focus ST, Fiesta ST, Boxster S 986, S2000, MX-5 ND, GR86, Challenger), plus "(real ratios)" gearbox fixes for some stock cars. |
 
